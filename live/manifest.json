@@ -1,8 +1,8 @@
 {
- "version": "0.2.61",
+ "version": "0.2.62",
  "shell": 4,
- "date": "2026-11-16T23:54:29.410Z",
- "notes": "Patina: no DC offset in silence; noise gate ignores DC and very low levels",
+ "date": "2026-12-01T16:11:24.068Z",
+ "notes": "Updates no longer roll back while startup waits on a question; installer builds",
  "files": [
   {
    "path": "css/base.css",
@@ -141,8 +141,8 @@
   },
   {
    "path": "js/main.js",
-   "size": 37192,
-   "sha256": "bc4754f960a23b7471ca9c2751f91c3d6156eb5f4bd80676e574c8cd106c5b74"
+   "size": 37462,
+   "sha256": "1e7fce7c2b44d7cc733b3a8224732666ce68c1726f4a453e75df0fd6958f156f"
   },
   {
    "path": "js/mapping.js",
@@ -186,8 +186,8 @@
   },
   {
    "path": "js/prefs.js",
-   "size": 29368,
-   "sha256": "0ad6c55e4dd7c12ba9ce9bbc32b5d18308e0da154b084c9a9e343235a5efc8f8"
+   "size": 30479,
+   "sha256": "781df92e608b8500c09459e5ff02f084343d13a1c38a106670d52a4dd8cb9aa1"
   },
   {
    "path": "js/racks.js",
@@ -252,7 +252,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "6df3d45b618f0551ad72e5b7cd025bad168697154b89a5194037295548ff2cec"
+   "sha256": "bb52935b74d34636acd78bbc6570daa8beec3deb77095664ceeb53832e76d4ae"
   }
  ]
 }
