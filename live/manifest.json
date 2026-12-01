@@ -1,8 +1,8 @@
 {
- "version": "0.2.62",
+ "version": "0.2.63",
  "shell": 4,
- "date": "2026-12-01T16:11:24.068Z",
- "notes": "Updates no longer roll back while startup waits on a question; installer builds",
+ "date": "2026-12-01T17:44:51.230Z",
+ "notes": "Chord Reader: read the key, chords and top notes of any audio; make MIDI from it",
  "files": [
   {
    "path": "css/base.css",
@@ -16,8 +16,8 @@
   },
   {
    "path": "css/theme.css",
-   "size": 24759,
-   "sha256": "c6f3843368b340ad58e9ddabb0006f4a1eca10ab12c6d716ca93886325af8386"
+   "size": 26632,
+   "sha256": "2a0f5a92050ce4a7bf67162104bcd88d1bfdcbf7ba4b5495010b664e35545c35"
   },
   {
    "path": "img/b-mark.svg",
@@ -36,8 +36,8 @@
   },
   {
    "path": "index.html",
-   "size": 24449,
-   "sha256": "c65740355c912383768ef0a21760a10899106bbf7cbd08be7f7a4ce42e629b41"
+   "size": 24491,
+   "sha256": "67e037fddae2eef1ff20c149e7a8a5b4a40a800e54c019a8788636f090f64ce2"
   },
   {
    "path": "js/arrange.js",
@@ -46,8 +46,8 @@
   },
   {
    "path": "js/browser.js",
-   "size": 36262,
-   "sha256": "0f1c791c4cc45ca3106d86347eeaa7f2f6cb6c49c89ece2e7e60299a483c5a0e"
+   "size": 36899,
+   "sha256": "61de057d45bf353a83b041cb96c8204197fba52026ff43592b79fa5b8b440961"
   },
   {
    "path": "js/cards.js",
@@ -55,9 +55,14 @@
    "sha256": "5cb79daee11e2a1aebaba2887fd0b048a831a733af38fb3bf4b447ed8b01b799"
   },
   {
+   "path": "js/chordreader.js",
+   "size": 25564,
+   "sha256": "e976e914da8e3576f74d4f4f3f76d6defe74374c78150d2bcfac69783dfeef6f"
+  },
+  {
    "path": "js/convert.js",
-   "size": 13238,
-   "sha256": "b18fcf3b2ab5aff0a1baf0a02e60ea662f6aa359545bc05d17a3f9b5f1fddd64"
+   "size": 13331,
+   "sha256": "85040b5ea0e03cde0cf6ee376bd8737e792086a31a28fcd8640c75c3f7cd9dfb"
   },
   {
    "path": "js/core.js",
@@ -236,8 +241,8 @@
   },
   {
    "path": "js/writer.js",
-   "size": 19775,
-   "sha256": "5fecaae6b4a87b51338799ffcac273c8d72bd43ade295f52f3a0cb6aed0961f1"
+   "size": 20101,
+   "sha256": "88ff31292e4403812ad1eb6cc40fdb687e9940bfba0660643bbe45363d19bfb6"
   },
   {
    "path": "vendor/lamejs/lame.min.js",
@@ -252,7 +257,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "bb52935b74d34636acd78bbc6570daa8beec3deb77095664ceeb53832e76d4ae"
+   "sha256": "075133b0074ca53b404b8b62fd6643d1b2f6f4a6ddbe76077ed3a7de664f4a4d"
   }
  ]
 }

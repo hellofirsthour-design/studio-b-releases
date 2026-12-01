@@ -171,14 +171,14 @@ function writerOpen(tab = 'chords') {
         <label>Length ${sel('wBars', [[1, '1 bar'], [2, '2 bars'], [4, '4 bars']], Math.min(st.bars, 4))}</label>` : ''}
     </div>
     <p class="muted small">Writes a clip at the insert marker on the selected track (or a new one). Press Write again for another take; it replaces the last one.</p>
-    <div class="btns"><button class="btn big prim" id="wGo">Write</button><button class="btn big" id="wClose">Close</button></div></div>`;
+    <div class="btns"><button class="btn big prim" id="wGo">Write</button><button class="btn big" id="wRead" title="Read the key, chords and melody of a sample or audio file, then write over them">Read chords from audio…</button><button class="btn big" id="wClose">Close</button></div></div>`;
   const val = id => { const e = $('#' + id, m); return e ? e.value : null; };
   const save = () => { const g = val('wGenre'); if (g && g !== st.genre) { st.genre = g; st.prog = 0; } else if (val('wProg') != null) st.prog = +val('wProg');
     ['level:wLevel', 'voicing:wVoicing', 'rhythm:wRhythm', 'style:wStyle', 'range:wRange', 'bassPat:wBassPat', 'beat:wBeat'].forEach(x => { const [k, id] = x.split(':'); if (val(id) != null) st[k] = val(id); });
     ['bars:wBars', 'perBar:wPer', 'density:wDen', 'beatDensity:wBeatDen', 'variation:wVar'].forEach(x => { const [k, id] = x.split(':'); if (val(id) != null) st[k] = +val(id); });
     if (val('wKey') != null) { st.key = +val('wKey'); st.mode = val('wMode'); } };
   m.onchange = e => { save(); if (e.target.id === 'wGenre') writerOpen(tab); };
-  m.onclick = e => { const t = e.target.closest('[data-wt]'); if (t) { save(); writerOpen(t.dataset.wt); } if (e.target.id === 'wClose' || e.target === m) m.hidden = true; if (e.target.id === 'wGo') { save(); writerWrite(tab); } };
+  m.onclick = e => { const t = e.target.closest('[data-wt]'); if (t) { save(); writerOpen(t.dataset.wt); } if (e.target.id === 'wClose' || e.target === m) m.hidden = true; if (e.target.id === 'wRead') { m.hidden = true; const c = clipById([...V.selClips][0]); chordReaderOpen(c && c.type === 'audio' ? crSourceFromClip(c) : null); return; } if (e.target.id === 'wGo') { save(); writerWrite(tab); } };
 }
 function writerChordOpts() { const st = WR.ui; return { key: st.key != null ? st.key : S.root, keyMode: st.mode || (S.scale === 'major' ? 'major' : 'minor'), genre: st.genre, prog: PROGS[st.genre].list[st.prog || 0], level: st.level, voicing: st.voicing, rhythm: st.rhythm, bars: st.bars, perBar: st.perBar, center: 62 }; }
 async function writerWrite(tab) {

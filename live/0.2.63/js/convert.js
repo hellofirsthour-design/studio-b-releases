@@ -111,5 +111,5 @@ async function separateStems(c) {
   } catch (e) { console.error(e); toast('Stem separation failed: ' + (e.message || e)); } finally { T.busy = false; showBusy(null); }
 }
 function convertMenu(c) {
-  return [{ label: 'Convert drums to new MIDI track', run: () => audioToDrums(c) }, { label: 'Convert melody to new MIDI track', run: () => audioToMelody(c) }, { label: 'Convert harmony to new MIDI track', run: () => audioToHarmony(c) }, { label: 'Separate into stems (drums, bass, vocals, other)', run: () => separateStems(c) }];
+  return [{ label: 'Read chords and notes…', run: () => chordReaderOpen(crSourceFromClip(c)) }, '-', { label: 'Convert drums to new MIDI track', run: () => audioToDrums(c) }, { label: 'Convert melody to new MIDI track', run: () => audioToMelody(c) }, { label: 'Convert harmony to new MIDI track', run: () => audioToHarmony(c) }, { label: 'Separate into stems (drums, bass, vocals, other)', run: () => separateStems(c) }];
 }
