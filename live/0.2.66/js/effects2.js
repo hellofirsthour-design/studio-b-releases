@@ -41,7 +41,7 @@ class PatinaDev extends Base {
     this.nV = c.createBufferSource(); this.nV.buffer = patinaBuffer('vinyl'); this.nV.loop = true; this.nH = c.createBufferSource(); this.nH.buffer = patinaBuffer('hiss'); this.nH.loop = true;
     this.hum = c.createOscillator(); this.hum.type = 'sawtooth'; this.humLp = c.createBiquadFilter(); this.humLp.type = 'lowpass'; this.humLp.frequency.value = 400;
     this.gV = c.createGain(); this.gH = c.createGain(); this.gHum = c.createGain(); this.nTone = c.createBiquadFilter(); this.nTone.type = 'lowpass';
-    this.nV.connect(this.gV); this.nH.connect(this.gH); this.hum.connect(this.humLp); this.humLp.connect(this.gHum); [this.gV, this.gH, this.gHum].forEach(g => g.connect(this.nTone)); this.nV.start(0, Math.random() * 3); this.nH.start(0, Math.random() * 3); this.hum.start();
+    this.humLp.connect(this.gHum); /* the beds themselves are linked in set(): only the chosen one runs */ [this.gV, this.gH, this.gHum].forEach(g => g.connect(this.nTone)); this.nV.start(0, Math.random() * 3); this.nH.start(0, Math.random() * 3); this.hum.start();
     // the noise follows the music: a level follower on the input opens it, so it fades out shortly after the sound stops
     this.nGate = c.createGain(); this.nGate.gain.value = 0;
     this.eAbs = c.createWaveShaper(); { const cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) cv[i] = Math.abs(i / 512 - 1); this.eAbs.curve = cv; }
@@ -49,11 +49,11 @@ class PatinaDev extends Base {
     this.eAmp = c.createGain(); this.eAmp.gain.value = 60;
     this.eSat = c.createWaveShaper(); { const cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = x <= 0.1 ? 0 : Math.tanh((x - 0.1) * 3); /* below about -60 dB in counts as silence */ } this.eSat.curve = cv; }
     this.eHp = c.createBiquadFilter(); this.eHp.type = 'highpass'; this.eHp.frequency.value = 30;   // ignore DC and rumble left after a note
-    this.input.connect(this.eHp); this.eHp.connect(this.eAbs); this.eAbs.connect(this.eLp); this.eLp.connect(this.eAmp); this.eAmp.connect(this.eSat); this.eSat.connect(this.nGate.gain);
+    this.eHp.connect(this.eAbs); this.eAbs.connect(this.eLp); this.eLp.connect(this.eAmp); this.eAmp.connect(this.eSat); this.eSat.connect(this.nGate.gain);
     this.out2 = c.createGain();
-    this.input.connect(this.wob); this.wob.connect(this.dPre); this.dPre.connect(this.dSh); this.dSh.connect(this.dPost); this.dPost.connect(this.crush); this.crush.connect(this.mSh);
+    this.input.connect(this.wob); this.wob.connect(this.dPre); this.dPre.connect(this.dSh); this.dSh.connect(this.dPost); 
     this.mSh.connect(this.mPost); this.mPost.connect(this.mLp); this.mLp.connect(this.mDrop); this.mDrop.connect(this.tLo); this.tLo.connect(this.tHi);
-    this.tHi.connect(this.dryG); this.tHi.connect(this.room); this.room.connect(this.roomG); this.dryG.connect(this.sum); this.roomG.connect(this.sum); this.nTone.connect(this.nGate); this.nGate.connect(this.sum);
+    this.tHi.connect(this.dryG); this.room.connect(this.roomG); this.dryG.connect(this.sum); this.roomG.connect(this.sum); this.nTone.connect(this.nGate); this.nGate.connect(this.sum);
     this.dcb = c.createBiquadFilter(); this.dcb.type = 'highpass'; this.dcb.frequency.value = 10; this.dcb.Q.value = -3.01; /* DC blocker: the curves leave a tiny offset in silence */ this.sum.connect(this.dcb); this.dcb.connect(this.out2); this.out2.connect(this.wet);
     [this.gV, this.gH, this.gHum, this.roomG, this.wowG, this.fltG, this.dropAmt].forEach(g => (g.gain.value = 0)); // start silent, then ease to the settings
     this.set();
@@ -74,7 +74,12 @@ class PatinaDev extends Base {
     sm(this.tLo.gain, -p.tone * 6); sm(this.tHi.gain, p.tone * 6);
     const sp = on('space'); sm(this.roomG.gain, sp * 0.6); sm(this.dryG.gain, 1 - sp * 0.25);
     // noise
-    const nz = on('noise'); sm(this.gV.gain, p.noiseType === 'vinyl' ? nz * 0.25 : 0); sm(this.gH.gain, p.noiseType === 'tape hiss' ? nz * 0.12 : 0); sm(this.gHum.gain, p.noiseType === 'hum' ? nz * 0.06 : 0);
+    const nz = on('noise'), dgOn = on('digital') > 0;
+    this.link('nV', this.nV, this.gV, nz > 0 && p.noiseType === 'vinyl'); this.link('nH', this.nH, this.gH, nz > 0 && p.noiseType === 'tape hiss'); this.link('hum', this.hum, this.humLp, nz > 0 && p.noiseType === 'hum');
+    this.link('env', this.input, this.eHp, nz > 0); this.link('room', this.tHi, this.room, sp > 0);
+    // the bit crusher is an exact pass-through when Digital is off, so it is taken out of the chain then
+    this.link('cr1', this.dPost, this.crush, dgOn, true); this.link('cr2', this.crush, this.mSh, dgOn, true); this.link('cr0', this.dPost, this.mSh, !dgOn, true);
+    sm(this.gV.gain, p.noiseType === 'vinyl' ? nz * 0.25 : 0); sm(this.gH.gain, p.noiseType === 'tape hiss' ? nz * 0.12 : 0); sm(this.gHum.gain, p.noiseType === 'hum' ? nz * 0.06 : 0);
     this.hum.frequency.value = p.humHz || 60; sm(this.nTone.frequency, 1500 + (p.noiseTone || 0.5) * 12000);
     sm(this.out2.gain, dbToGain(p.out)); this.mix(p.mix);
   }
@@ -112,19 +117,19 @@ class OrbitDev extends Base {
     this.M = section(); this.modL = osc(0.5); this.modDepth = G(); this.modL.connect(this.modDepth); this.modInv = G(); this.modInv.gain.value = -1; this.modDepth.connect(this.modInv);
     this.cA = c.createDelay(0.05); this.cB = c.createDelay(0.05); this.cA.delayTime.value = 0.012; this.cB.delayTime.value = 0.015; this.modDepth.connect(this.cA.delayTime); this.modInv.connect(this.cB.delayTime);
     this.pA = c.createStereoPanner(); this.pA.pan.value = -0.8; this.pB = c.createStereoPanner(); this.pB.pan.value = 0.8; this.chG = G();
-    this.M.i.connect(this.cA); this.M.i.connect(this.cB); this.cA.connect(this.pA); this.cB.connect(this.pB); this.pA.connect(this.chG); this.pB.connect(this.chG); this.chG.connect(this.M.fx);
+    this.cA.connect(this.pA); this.cB.connect(this.pB); this.pA.connect(this.chG); this.pB.connect(this.chG); this.chG.connect(this.M.fx);
     this.fl = c.createDelay(0.02); this.fl.delayTime.value = 0.003; this.flFb = G(); this.flFb.gain.value = 0.65; this.flDepth = G(); this.modL.connect(this.flDepth); this.flDepth.connect(this.fl.delayTime); this.flG = G();
-    this.M.i.connect(this.fl); this.fl.connect(this.flFb); this.flFb.connect(this.fl); this.fl.connect(this.flG); this.flG.connect(this.M.fx);
+    this.fl.connect(this.flFb); this.flFb.connect(this.fl); this.fl.connect(this.flG); this.flG.connect(this.M.fx);
     this.aps = [0, 1, 2, 3, 4, 5].map(() => { const f = c.createBiquadFilter(); f.type = 'allpass'; f.frequency.value = 800; f.Q.value = 0.6; return f; }); this.phDepth = G(); this.modL.connect(this.phDepth); this.aps.forEach(f => this.phDepth.connect(f.frequency));
-    this.phFb = G(); this.phFb.gain.value = 0.35; this.phG = G(); this.M.i.connect(this.aps[0]); this.aps.reduce((a, b) => (a.connect(b), b)); this.phD = c.createDelay(0.01); this.phD.delayTime.value = 0.003; this.aps[5].connect(this.phFb); this.phFb.connect(this.phD); this.phD.connect(this.aps[0]); this.aps[5].connect(this.phG); this.phG.connect(this.M.fx);
+    this.phFb = G(); this.phFb.gain.value = 0.35; this.phG = G(); this.aps.reduce((a, b) => (a.connect(b), b)); this.phD = c.createDelay(0.01); this.phD.delayTime.value = 0.003; this.aps[5].connect(this.phFb); this.phFb.connect(this.phD); this.phD.connect(this.aps[0]); this.aps[5].connect(this.phG); this.phG.connect(this.M.fx);
     // delay: tape (feedback, darkening, a little wow) or granular
     this.D = section(); this.td = c.createDelay(4); this.tdFb = G(); this.tdLp = c.createBiquadFilter(); this.tdLp.type = 'lowpass'; this.tdLp.frequency.value = 3800; this.tdW = G(); this.tdWow = osc(0.45); this.tdWowG = G(); this.tdWowG.gain.value = 0.0012; this.tdWow.connect(this.tdWowG); this.tdWowG.connect(this.td.delayTime); this.tdG = G();
-    this.D.i.connect(this.td); this.td.connect(this.tdLp); this.tdLp.connect(this.tdFb); this.tdFb.connect(this.td); this.tdLp.connect(this.tdG); this.tdG.connect(this.D.fx);
-    this.gr = PITCH_OK ? new AudioWorkletNode(c, 'gw-grain', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }) : G(); this.grG = G(); this.D.i.connect(this.gr); this.gr.connect(this.grG); this.grG.connect(this.D.fx);
+    this.td.connect(this.tdLp); this.tdLp.connect(this.tdFb); this.tdFb.connect(this.td); this.tdLp.connect(this.tdG); this.tdG.connect(this.D.fx);
+    this.gr = PITCH_OK ? new AudioWorkletNode(c, 'gw-grain', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }) : G(); this.grG = G(); this.gr.connect(this.grG); this.grG.connect(this.D.fx);
     // reverb: hall, with an optional octave-up feedback loop for shimmer
     this.R = section(); this.pre = c.createDelay(0.2); this.pre.delayTime.value = 0.02; this.verb = c.createConvolver(); this.shift = PITCH_OK ? new AudioWorkletNode(c, 'gw-shift', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }) : G();
     this.shLp = c.createBiquadFilter(); this.shLp.type = 'lowpass'; this.shLp.frequency.value = 7000; this.shHp = c.createBiquadFilter(); this.shHp.type = 'highpass'; this.shHp.frequency.value = 300; this.shG = G(); this.shG.gain.value = 0;
-    this.R.i.connect(this.pre); this.pre.connect(this.verb); this.verb.connect(this.R.fx); this.verb.connect(this.shift); this.shift.connect(this.shHp); this.shHp.connect(this.shLp); this.shD = c.createDelay(0.2); this.shD.delayTime.value = 0.03; this.shLp.connect(this.shG); this.shG.connect(this.shD); this.shD.connect(this.verb);
+    this.pre.connect(this.verb); this.verb.connect(this.R.fx); this.shift.connect(this.shHp); this.shHp.connect(this.shLp); this.shD = c.createDelay(0.2); this.shD.delayTime.value = 0.03; this.shLp.connect(this.shG); this.shG.connect(this.shD); this.shD.connect(this.verb);
     this.out2 = G();
     [this.wowG, this.fltG, this.modDepth, this.flDepth, this.phDepth, this.chG, this.flG, this.phG, this.M.fx, this.D.fx, this.R.fx, this.tdG, this.grG, this.tdFb].forEach(g => (g.gain.value = 0)); // start still, then ease to the settings
     this.input.connect(this.wob); this.wob.connect(this.M.i); this.M.o.connect(this.D.i); this.D.o.connect(this.R.i); this.R.o.connect(this.out2); this.out2.connect(this.wet);
@@ -146,6 +151,9 @@ class OrbitDev extends Base {
     // reverb
     const rv = on('verb'), key = (p.verbSize).toFixed(2) + p.verbTone.toFixed(2); if (key !== this._ir) { clearTimeout(this._irT); const first = !this._ir; this._ir = key; const mk = () => { this.verb.buffer = hallIR(this.verb.context, 0.8 + p.verbSize * 9, p.verbTone); }; if (first) mk(); else this._irT = setTimeout(mk, 180); }
     sm(this.shG.gain, p.verbType === 'shimmer' ? 0.45 : 0); if (this.shift.port) this.shift.port.postMessage({ semis: 12 }); sm(this.shLp.frequency, 3000 + p.verbTone * 9000);
+    this.link('chA', this.M.i, this.cA, m > 0 && t === 'chorus'); this.link('chB', this.M.i, this.cB, m > 0 && t === 'chorus'); this.link('fl', this.M.i, this.fl, m > 0 && t === 'flanger'); this.link('ph', this.M.i, this.aps[0], m > 0 && t === 'phaser');
+    this.link('td', this.D.i, this.td, dl > 0 && p.delayType === 'tape'); this.link('gr', this.D.i, this.gr, dl > 0 && p.delayType === 'granular');
+    this.link('rv', this.R.i, this.pre, rv > 0); this.link('sh', this.verb, this.shift, rv > 0 && p.verbType === 'shimmer');
     sm(this.R.fx.gain, rv * 0.9); sm(this.R.dry.gain, 1 - rv * 0.2); sm(this.pre.delayTime, 0.005 + p.verbSize * 0.06);
     sm(this.out2.gain, dbToGain(p.out)); this.mix(p.mix);
   }

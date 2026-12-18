@@ -1,8 +1,8 @@
 {
- "version": "0.2.65",
+ "version": "0.2.66",
  "shell": 4,
- "date": "2026-12-18T22:15:53.439Z",
- "notes": "Audio speed-ups: about 1.7x more tracks before the sound breaks up",
+ "date": "2026-12-18T22:35:38.535Z",
+ "notes": "Add multi-context experiment: splitting tracks across audio contexts does not add capacity",
  "files": [
   {
    "path": "css/base.css",
@@ -257,7 +257,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "ef3515e5984bb542afecd971a2de179f90652b442d7fc280c7729acb0267baa6"
+   "sha256": "74089b8a16513552e1c5f6af279ca03e733a06f29f040eb96ccc386c476f3d9d"
   }
  ]
 }
