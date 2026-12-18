@@ -1,8 +1,8 @@
 {
- "version": "0.2.66",
+ "version": "0.2.67",
  "shell": 4,
- "date": "2026-12-18T22:35:38.535Z",
- "notes": "Add multi-context experiment: splitting tracks across audio contexts does not add capacity",
+ "date": "2026-12-18T23:41:15.592Z",
+ "notes": "Phase 0: native DSP proof (Synth, EQ, Comp, Scorch, threaded mixer), benchmark and sound match",
  "files": [
   {
    "path": "css/base.css",
@@ -257,7 +257,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "74089b8a16513552e1c5f6af279ca03e733a06f29f040eb96ccc386c476f3d9d"
+   "sha256": "9fff6b374493764886d7e3ea62645e61f09ae658272abb634f878fc5aeacd3ef"
   }
  ]
 }

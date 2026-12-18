@@ -9,6 +9,18 @@ class Base {
   wetDry() { this.dry = ctx.createGain(); this.wet = ctx.createGain(); this.input.connect(this.dry); this.dry.connect(this.output); this.wet.connect(this.output); }
   mix(m) { sm(this.dry.gain, Math.cos(m * Math.PI / 2)); sm(this.wet.gain, Math.sin(m * Math.PI / 2)); }
   onTempo() { } dispose() { releaseNodes(this); }
+  // Feed a section only while it is in use. Built-in nodes stop working once their input goes quiet, but a section fed
+  // through a gain of zero keeps running. Turning off waits for the section's fade (sm) to finish, so nothing clicks.
+  // Offline renders keep every section connected: automation may turn one on mid-song.
+  // exact: a switch between two paths that sound the same (a bypass), made at once and obeyed offline too.
+  link(key, from, to, on, exact) {
+    const L = this._links = this._links || {}, st = L[key] || (L[key] = { on: false, t: 0 });
+    clearTimeout(st.t); st.t = 0;
+    if (on || (!exact && isOffline())) { if (!st.on) { from.connect(to); st.on = true; } return; }
+    if (!st.on) return;
+    const cut = () => { if (st.on) { try { from.disconnect(to); } catch (e) { } st.on = false; } };
+    if (exact || isOffline()) cut(); else st.t = setTimeout(cut, 250);
+  }
 }
 
 /* --- Prism EQ: 8-band parametric with analyzer --- */
@@ -76,12 +88,14 @@ class EQDev extends Base {
 class CompDev extends Base {
   constructor(d) {
     super(d); this.wetDry(); this.c = ctx.createDynamicsCompressor(); this.mk = ctx.createGain(); this.c.connect(this.mk); this.mk.connect(this.wet);
-    if (PITCH_OK) { this.sc = new AudioWorkletNode(ctx, 'gw-dyn', { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] }); this.sc.port.onmessage = e => (this.scGr = e.data.gr); this.sc.connect(this.wet); }
+    this.sc = null;   // the sidechain processor is built when sidechain is first turned on (it would run on every track otherwise)
     this.path = null; this.set();
   }
   get reductionDb() { return this.path === 'sc' ? this.scGr || 0 : -this.c.reduction; }
   set() {
-    const p = this.d.p, c = this.c, path = p.sc && this.sc ? 'sc' : 'std';
+    const p = this.d.p, c = this.c;
+    if (p.sc && PITCH_OK && !this.sc) { this.sc = new AudioWorkletNode(ctx, 'gw-dyn', { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] }); this.sc.port.onmessage = e => (this.scGr = e.data.gr); this.sc.connect(this.wet); if (!isOffline()) setTimeout(() => wireSidechains(), 0); }
+    const path = p.sc && this.sc ? 'sc' : 'std';
     if (path !== this.path) { try { this.input.disconnect(this.c); } catch (e) { } if (this.sc) try { this.input.disconnect(this.sc); } catch (e) { } this.input.connect(path === 'sc' ? this.sc : this.c, 0, 0); this.path = path; }
     sm(c.threshold, p.thresh); sm(c.ratio, p.ratio); sm(c.attack, p.attack / 1000); sm(c.release, p.release / 1000); sm(c.knee, p.knee); sm(this.mk.gain, dbToGain(p.makeup)); this.mix(p.mix);
     if (this.sc) this.sc.port.postMessage({ mode: 'comp', sc: !!p.sc, thr: p.thresh, ratio: p.ratio, att: p.attack, rel: p.release, knee: p.knee, makeup: p.makeup });
