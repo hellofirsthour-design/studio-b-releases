@@ -338,7 +338,11 @@ async function demoProject() {
 (async function boot() {
   await audioReady; PITCH_OK = PITCH_OK || false;
   ioInit(); S = emptyProject(); buildMaster(); rebuildAll();
-  arr.init(); bindHeaders(); bindBar(); bindKeys(); await packsInit(); await browser.init();
+  arr.init(); bindHeaders(); bindBar(); bindKeys();
+  // "ready" as soon as the window works: the updater gives a new version 20 s to say so, and waiting here on a question
+  // (recover unsaved work?) or on reading big sample folders made it roll good updates back. Tests wait for SB_booted.
+  window.SB_ready = true;
+  await packsInit(); await browser.init();
   const pending = IS_DESKTOP ? await NATIVE.pendingOpen() : null;
   // every launch starts a fresh set (your default set if you saved one); the demo song is on the New menu. Tests ask for the demo with ?demo.
   if (pending) await openPath(pending); else if (!(await offerRecovery())) { if (/[?&]demo/.test(location.search)) await loadProjectObj(await demoProject()); else await newProject(); }
@@ -346,6 +350,6 @@ async function demoProject() {
   if (IS_DESKTOP) { NATIVE.onMenu(c => { const a = document.activeElement, txt = a && (a.tagName === 'INPUT' && a.type !== 'range' || a.tagName === 'TEXTAREA'); const ed = { copy: 'copy', cut: 'cut', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo', delete: 'delete' }[c]; if (txt && ed) { document.execCommand(ed); return; } cmd(c); }); NATIVE.onOpenPath(p => confirmLeave(() => openPath(p))); if (NATIVE.onUpdate) { NATIVE.onUpdate(showUpdate); NATIVE.appInfo().then(i => i.update && showUpdate(i.update)); } }
   requestAnimationFrame(frame);
   const resume = () => { if (ctx.state !== 'running') ctx.resume(); }; document.addEventListener('pointerdown', resume, { once: true }); document.addEventListener('keydown', resume, { once: true });
-  window.SB_ready = true;
+  window.SB_booted = true;
   neInit().then(on => { if (on) { ui.all(); toast(`Native audio: ${NE.dev.outputName} at ${NE.dev.sampleRate} Hz, ${NE.dev.buffer} samples`); } });
 })();

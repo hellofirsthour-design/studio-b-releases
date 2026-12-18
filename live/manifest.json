@@ -1,8 +1,8 @@
 {
- "version": "0.2.63",
+ "version": "0.2.64",
  "shell": 4,
- "date": "2026-12-01T17:44:51.230Z",
- "notes": "Chord Reader: read the key, chords and top notes of any audio; make MIDI from it",
+ "date": "2026-12-18T21:29:09.975Z",
+ "notes": "Add stress test (track ramp + soak) and per-device cost test",
  "files": [
   {
    "path": "css/base.css",
@@ -257,7 +257,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "075133b0074ca53b404b8b62fd6643d1b2f6f4a6ddbe76077ed3a7de664f4a4d"
+   "sha256": "210b585f1af7c5e91ec6ec97bafa86bcdfab96605c4e804f23c809eb5845f315"
   }
  ]
 }

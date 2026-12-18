@@ -189,14 +189,14 @@ const PREF_PANES = {
       const info = IS_DESKTOP ? await NATIVE.appInfo() : null;
       return psec('Studio B') +
         prow('Version', `<b class="pfval">${info ? esc(info.version) + (info.source === 'live' ? ' (updated in place)' : '') : 'Browser build'}</b>`) +
-        (IS_DESKTOP ? prow('Updates', '<button class="btn ghostb tiny" id="pfUpd">Check for updates</button><button class="btn ghostb tiny" id="pfRel">All releases</button>') : '') +
+        (IS_DESKTOP ? prow('Updates', '<button class="btn ghostb tiny" id="pfUpd">Check for updates</button><button class="btn ghostb tiny" id="pfRel">All releases</button>', (await rolledBack()).length ? `Update ${esc((await rolledBack()).join(', '))} did not start last time and was set aside. Check for updates tries it again.` : '') : '') +
         psec('Maintenance') +
         prow('Reset preferences', '<button class="btn ghostb tiny danger" id="pfReset">Reset</button>', 'Back to the default app settings (your projects are not touched)') +
         psec('Open-source software') +
         `<p class="pftext">MP3 export uses <b>lamejs</b> (LGPL-3.0). Its licence is in the app folder under vendor/lamejs.</p>`;
     },
     bind() {
-      if ($('#pfUpd')) $('#pfUpd').onclick = () => { toast('Checking for updates…'); NATIVE.checkUpdate(); };
+      if ($('#pfUpd')) $('#pfUpd').onclick = async () => { toast('Checking for updates…'); await clearRolledBack(); NATIVE.checkUpdate(); };
       if ($('#pfRel')) $('#pfRel').onclick = () => NATIVE.openReleases();
       $('#pfReset').onclick = () => { Object.keys(GP).forEach(k => delete GP[k]); saveGP(); applyLook(); toast('Preferences reset. Audio settings apply after a restart.'); showPrefs(); };
     },
@@ -281,3 +281,13 @@ function nativeAudioBind() {
   $('#pfCpu').oninput = e => { GP.cpuSim = +e.target.value; $('#pfCpuV').textContent = GP.cpuSim + '%'; cpuSimulator(GP.cpuSim); };
   clearInterval(nativeAudioBind._t); nativeAudioBind._t = setInterval(async () => { const el = $('#pfStat'); if (!el || $('#prefs').hidden) return clearInterval(nativeAudioBind._t); const st = await neStatus(); if (st && NE.dev) el.textContent = `${NE.dev.outputName} · ${NE.dev.outputs} out / ${NE.dev.inputs} in · CPU ${Math.round(st.cpu * 100)}% · dropouts ${st.underruns}`; }, 1000);
 }
+
+/* Updates that did not start are listed in <app data>/Studio B/live/bad.json and skipped from then on.
+   A manual "Check for updates" clears that list so the update is tried again. */
+async function liveFile(name) {
+  if (!IS_DESKTOP) return null; const p = await NATIVE.paths(), sep = p.sep || '/', ua = navigator.userAgent;
+  const base = /Mac/.test(ua) ? [p.home, 'Library', 'Application Support'] : /Windows/.test(ua) ? [p.home, 'AppData', 'Roaming'] : [p.home, '.config'];
+  return [...base, 'Studio B', 'live', name].join(sep);
+}
+async function rolledBack() { try { const f = await liveFile('bad.json'); if (!f || !(await NATIVE.exists(f))) return []; const v = JSON.parse(await NATIVE.readText(f)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+async function clearRolledBack() { try { if ((await rolledBack()).length) await NATIVE.write(await liveFile('bad.json'), '[]'); } catch (e) { } }

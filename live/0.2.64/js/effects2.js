@@ -47,13 +47,14 @@ class PatinaDev extends Base {
     this.eAbs = c.createWaveShaper(); { const cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) cv[i] = Math.abs(i / 512 - 1); this.eAbs.curve = cv; }
     this.eLp = c.createBiquadFilter(); this.eLp.type = 'lowpass'; this.eLp.frequency.value = 4; this.eLp.Q.value = 0.5;
     this.eAmp = c.createGain(); this.eAmp.gain.value = 60;
-    this.eSat = c.createWaveShaper(); { const cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = x <= 0 ? 0 : Math.tanh(x * 3); } this.eSat.curve = cv; }
-    this.input.connect(this.eAbs); this.eAbs.connect(this.eLp); this.eLp.connect(this.eAmp); this.eAmp.connect(this.eSat); this.eSat.connect(this.nGate.gain);
+    this.eSat = c.createWaveShaper(); { const cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = x <= 0.1 ? 0 : Math.tanh((x - 0.1) * 3); /* below about -60 dB in counts as silence */ } this.eSat.curve = cv; }
+    this.eHp = c.createBiquadFilter(); this.eHp.type = 'highpass'; this.eHp.frequency.value = 30;   // ignore DC and rumble left after a note
+    this.input.connect(this.eHp); this.eHp.connect(this.eAbs); this.eAbs.connect(this.eLp); this.eLp.connect(this.eAmp); this.eAmp.connect(this.eSat); this.eSat.connect(this.nGate.gain);
     this.out2 = c.createGain();
     this.input.connect(this.wob); this.wob.connect(this.dPre); this.dPre.connect(this.dSh); this.dSh.connect(this.dPost); this.dPost.connect(this.crush); this.crush.connect(this.mSh);
     this.mSh.connect(this.mPost); this.mPost.connect(this.mLp); this.mLp.connect(this.mDrop); this.mDrop.connect(this.tLo); this.tLo.connect(this.tHi);
     this.tHi.connect(this.dryG); this.tHi.connect(this.room); this.room.connect(this.roomG); this.dryG.connect(this.sum); this.roomG.connect(this.sum); this.nTone.connect(this.nGate); this.nGate.connect(this.sum);
-    this.sum.connect(this.out2); this.out2.connect(this.wet);
+    this.dcb = c.createBiquadFilter(); this.dcb.type = 'highpass'; this.dcb.frequency.value = 10; this.dcb.Q.value = -3.01; /* DC blocker: the curves leave a tiny offset in silence */ this.sum.connect(this.dcb); this.dcb.connect(this.out2); this.out2.connect(this.wet);
     [this.gV, this.gH, this.gHum, this.roomG, this.wowG, this.fltG, this.dropAmt].forEach(g => (g.gain.value = 0)); // start silent, then ease to the settings
     this.set();
   }
