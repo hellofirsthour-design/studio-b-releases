@@ -255,6 +255,12 @@ const browser = {
     if (!row || !row.dataset.key) return; const key = row.dataset.key, cur = this.cols.items[key] || [];
     const items = this.cols.list.map(c => ({ label: (cur.includes(c.id) ? '✓ ' : '') + c.name, run: () => { const s = new Set(this.cols.items[key] || []); s.has(c.id) ? s.delete(c.id) : s.add(c.id); if (s.size) this.cols.items[key] = [...s]; else delete this.cols.items[key]; this.saveCols(); this.renderList(); } }));
     if (IS_DESKTOP && row.dataset.path && key.startsWith('file:')) items.push('-', { label: 'Show in Finder / Explorer', run: () => NATIVE.reveal(row.dataset.path) });
+    // any audio row: open it in the Chord Reader
+    if (row.dataset.sid || row.dataset.file || (row.dataset.path && !/\.(als|sbproj)$/i.test(row.dataset.path) && !row.classList.contains('dir'))) items.push('-', { label: 'Read chords and notes…', run: async () => {
+      let id = row.dataset.sid || null;
+      if (!id && row.dataset.file) { const f = WEB_FILES.get(row.dataset.file); if (f) id = await loadAudioFile({ name: f.name, path: null, data: await f.arrayBuffer() }); }
+      if (!id && row.dataset.path && IS_DESKTOP) id = await loadAudioPath(row.dataset.path);
+      if (id) chordReaderOpen(crSourceFromSample(id)); } });
     popMenu(e, items);
   },
   stopPreview() {

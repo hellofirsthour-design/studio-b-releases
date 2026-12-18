@@ -1,8 +1,8 @@
 {
- "version": "0.2.64",
+ "version": "0.2.65",
  "shell": 4,
- "date": "2026-12-18T21:29:09.975Z",
- "notes": "Add stress test (track ramp + soak) and per-device cost test",
+ "date": "2026-12-18T22:15:53.439Z",
+ "notes": "Audio speed-ups: about 1.7x more tracks before the sound breaks up",
  "files": [
   {
    "path": "css/base.css",
@@ -66,13 +66,13 @@
   },
   {
    "path": "js/core.js",
-   "size": 21305,
-   "sha256": "e826c21d820f603d81b2322403f098e2047a681489f36900be53f8af29fab36e"
+   "size": 22270,
+   "sha256": "7ea1e3cebb3fdcfd6803808fabfe3e7aaaecb4dc464afe72f7ab3cdfe3120261"
   },
   {
    "path": "js/devices.js",
-   "size": 32835,
-   "sha256": "741f3f507987d8df6f2bb8221fa778b0fb14eaba8c23bbcbda96eddc7c9c2916"
+   "size": 33950,
+   "sha256": "ef64c7f160fe118c0cd4240221f808ece983f978b0ef50d19dfdc0767d45d260"
   },
   {
    "path": "js/dsp.js",
@@ -86,8 +86,8 @@
   },
   {
    "path": "js/effects2.js",
-   "size": 21422,
-   "sha256": "b2bc10f87262e05dba6a9242efab6ffc1b2128591a13a39b99472bf7949f0523"
+   "size": 22215,
+   "sha256": "59030bf103248753ae8679466fed3f01544529f3ba5d074494621a996cfe4bb3"
   },
   {
    "path": "js/engine-worker.js",
@@ -221,8 +221,8 @@
   },
   {
    "path": "js/tone.js",
-   "size": 12521,
-   "sha256": "088d1060a57815eef587cd19a5384e17dd0563f466b431f9b73f9aad3a9081af"
+   "size": 12620,
+   "sha256": "65eb0464473bc2abc54303f0f4c90524f36ca301fbd95a8c00dc28375ec18afc"
   },
   {
    "path": "js/ui.js",
@@ -236,8 +236,8 @@
   },
   {
    "path": "js/worklets2.js",
-   "size": 26187,
-   "sha256": "f3a51a010198326dfa76a7439e50453818770160d58e55986fb0d146c9864086"
+   "size": 27030,
+   "sha256": "4447d7cdd714c294d930a72cc3ad61ef7729c13fe93e1c6b6f53320fa666df95"
   },
   {
    "path": "js/writer.js",
@@ -257,7 +257,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "210b585f1af7c5e91ec6ec97bafa86bcdfab96605c4e804f23c809eb5845f315"
+   "sha256": "ef3515e5984bb542afecd971a2de179f90652b442d7fc280c7729acb0267baa6"
   }
  ]
 }
