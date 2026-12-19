@@ -1,8 +1,8 @@
 {
- "version": "0.2.80",
+ "version": "0.2.81",
  "shell": 4,
- "date": "2026-12-19T22:55:06.011Z",
- "notes": "Native drums (Phase 3): drum kits play in the native engine",
+ "date": "2026-12-19T23:01:23.688Z",
+ "notes": "Notes: native drums capacity, insert-test flake; export check names its windows",
  "files": [
   {
    "path": "css/base.css",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "d94c4661f9665f72432e74080fc3d88151f36393f96594407d2465b06159cb8b"
+   "sha256": "8d7227d6e61b5cfccc4541b9470ed69f580adc0e0ab42b60f09b174cb73c1c93"
   }
  ]
 }

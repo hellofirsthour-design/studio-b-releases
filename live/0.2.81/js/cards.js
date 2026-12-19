@@ -289,15 +289,15 @@ function instrumentCard_(t) {
       const b = document.createElement('button'); b.className = 'padhit' + (pi === sel ? ' sel' : ''); b.dataset.pad = t.id + ':' + pi; b.style.setProperty('--tc', t.color); b.title = 'Click to pick and hear it. Drop a sample here to load it.';
       b.innerHTML = `<b>${pi + 1}</b><span>${esc(pad.sampleId ? (SAMPLES.get(pad.sampleId) || {}).name || 'Sample' : pad.kind)}</span>`;
       b.onpointerdown = () => { if (ctx.state !== 'running') ctx.resume(); inst.noteOn(pi, ctx.currentTime, 0.9); if (t._pad !== pi) { t._pad = pi; ui.detail(); } };
-      b.addEventListener('dragover', e => e.preventDefault()); b.addEventListener('drop', e => { e.preventDefault(); const sid = e.dataTransfer.getData('sb/sample'), f = e.dataTransfer.files[0]; const set = id => { if (id) { pushUndo('Load sample'); pad.sampleId = id; t._pad = pi; ui.detail(); markDirty(); } }; if (sid) set(sid); else if (f) loadSampleFile(f).then(set); });
+      b.addEventListener('dragover', e => e.preventDefault()); b.addEventListener('drop', e => { e.preventDefault(); const sid = e.dataTransfer.getData('sb/sample'), f = e.dataTransfer.files[0]; const set = id => { if (id) { pushUndo('Load sample'); pad.sampleId = id; t._pad = pi; ntInstRefresh(t); ui.detail(); markDirty(); } }; if (sid) set(sid); else if (f) loadSampleFile(f).then(set); });
       grid.appendChild(b);
     });
     const pad = t.inst.pads[sel], ctl = document.createElement('div'); ctl.className = 'kctl';
-    const hd = document.createElement('div'); hd.className = 'khead'; hd.innerHTML = `<span class="lab">Pad ${sel + 1}</span>`; hd.appendChild(selectEl(DRUM_KINDS, pad.kind, v => { pad.kind = v; pad.sampleId = null; ui.detail(); markDirty(); }, 'Sound')); ctl.appendChild(hd);
+    const hd = document.createElement('div'); hd.className = 'khead'; hd.innerHTML = `<span class="lab">Pad ${sel + 1}</span>`; hd.appendChild(selectEl(DRUM_KINDS, pad.kind, v => { pad.kind = v; pad.sampleId = null; ntInstRefresh(t); ui.detail(); markDirty(); }, 'Sound')); ctl.appendChild(hd);
     const kn = document.createElement('div'); kn.className = 'kknobs';
     [['tune', 'Tune', -24, 24, v => (v > 0 ? '+' : '') + v.toFixed(1)], ['decay', 'Decay', 0.2, 3, v => v.toFixed(2) + 'x'], ['level', 'Level', 0, 1.2, fPct], ['pan', 'Pan', -1, 1, v => Math.abs(v) < 0.01 ? 'C' : Math.round(Math.abs(v) * 50) + (v < 0 ? 'L' : 'R')]].forEach(([k, l, a, b, f]) => kn.appendChild(knob({ label: l, value: pad[k], min: a, max: b, fmt: f, onInput: v => { pad[k] = v; markDirty(); } })));
     ctl.appendChild(kn);
-    const ld = document.createElement('button'); ld.className = 'btn ghostb tiny'; ld.textContent = pad.sampleId ? 'Replace sample…' : 'Load sample…'; ld.onclick = () => pickSample(async id => { pad.sampleId = id; ui.detail(); markDirty(); }); ctl.appendChild(ld);
+    const ld = document.createElement('button'); ld.className = 'btn ghostb tiny'; ld.textContent = pad.sampleId ? 'Replace sample…' : 'Load sample…'; ld.onclick = () => pickSample(async id => { pad.sampleId = id; ntInstRefresh(t); ui.detail(); markDirty(); }); ctl.appendChild(ld);
     body.appendChild(grid); body.appendChild(ctl); return c;
   }
   return samplerCard(t, inst);
