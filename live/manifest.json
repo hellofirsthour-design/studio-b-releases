@@ -1,8 +1,8 @@
 {
- "version": "0.2.70",
+ "version": "0.2.71",
  "shell": 4,
- "date": "2026-12-19T18:38:34.786Z",
- "notes": "Native tracks beta hardening: export and rebuild fixes, health readout, workflow test",
+ "date": "2026-12-19T18:50:30.690Z",
+ "notes": "Standard DAW shortcuts: Delete/Ctrl+D/Ctrl+R on clicked tracks, global B draw mode, Esc",
  "files": [
   {
    "path": "css/base.css",
@@ -36,13 +36,13 @@
   },
   {
    "path": "index.html",
-   "size": 24533,
-   "sha256": "801799832d8a1872e61f863cfa1a2689730dd6eada3bdecd544a41633c831513"
+   "size": 24943,
+   "sha256": "8deb64fd473db7c3acd9aecebbf8cbd74cce4887d103d8dfc85f9652c1ca9d55"
   },
   {
    "path": "js/arrange.js",
-   "size": 50381,
-   "sha256": "aba02d4ee0a99817e40d823ace7b2c25a0589f2ee6c4191bdd784a2ffae63000"
+   "size": 51625,
+   "sha256": "a19cff23254fece4809c08eb0ee86039b2b9e0f573bf64833e3a18f00d5beb7c"
   },
   {
    "path": "js/browser.js",
@@ -146,8 +146,8 @@
   },
   {
    "path": "js/main.js",
-   "size": 37462,
-   "sha256": "1e7fce7c2b44d7cc733b3a8224732666ce68c1726f4a453e75df0fd6958f156f"
+   "size": 39322,
+   "sha256": "7c42a969a80a4347ad731ba378c374a4ed284400bfb80583aac6f019bdf9c3fc"
   },
   {
    "path": "js/mapping.js",
@@ -161,8 +161,8 @@
   },
   {
    "path": "js/mixer.js",
-   "size": 25216,
-   "sha256": "0fae08c61b680d1c683ee726d5fd2a5752848870a8bd20bffcb66ab6fa1acf3d"
+   "size": 25258,
+   "sha256": "f8b1123965037c118ed5f7a909224f15aceba3437075095bbdf4e0c02a19fa4d"
   },
   {
    "path": "js/mods.js",
@@ -206,8 +206,8 @@
   },
   {
    "path": "js/roll.js",
-   "size": 40102,
-   "sha256": "e3a403ed4d0b4249b0a28afaeeea98fff83e03ce056938bff4a8be1d127e3e27"
+   "size": 40457,
+   "sha256": "1797ab58153e9ae0fe209406d6002fdadfc2f9ea27b67111a6cb4cb724791088"
   },
   {
    "path": "js/sounds.js",
@@ -231,8 +231,8 @@
   },
   {
    "path": "js/ui.js",
-   "size": 51435,
-   "sha256": "f469186ec9b9804481c21fbede5334329d3a7c51be0838d7a50472a92e7b61ef"
+   "size": 51679,
+   "sha256": "61ff23a5d948b3236afcd904638ab3c485e8f6c074b10e6eae5dde0d5f4b1ef5"
   },
   {
    "path": "js/warp.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "14ac2eaa2f9e1d96c93d0ff6c76a11408c1e498406b48c0668c2af5227fca075"
+   "sha256": "c5681a869289fbf503b66c829250fc48c983fe77854f0a2e65c40750f1823ed4"
   }
  ]
 }
