@@ -1,8 +1,8 @@
 {
- "version": "0.2.78",
+ "version": "0.2.79",
  "shell": 4,
- "date": "2026-12-19T21:27:39.273Z",
- "notes": "Native engine: workers and the bridge pump run at audio-thread priority (Mac time-constraint, Windows time-critical, Linux FIFO where allowed)",
+ "date": "2026-12-19T21:28:38.521Z",
+ "notes": "Native audio-thread priority off unless SB_NATIVE_RT=1: it starved Chromium's audio thread on the test machine; notes: profiling findings",
  "files": [
   {
    "path": "css/base.css",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "5c2e40b19ea57d81631c0a8c9addc9df66888405060ca54c4eefde6853175e93"
+   "sha256": "09d6d4bc22932aabf7e627424af007f89e8418924e35e61868b41f3e2963d323"
   }
  ]
 }

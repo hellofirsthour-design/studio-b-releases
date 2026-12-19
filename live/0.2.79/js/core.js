@@ -285,7 +285,7 @@ class GWPlug extends AudioWorkletProcessor {  // one plug-in slot: send each blo
     const w = Atomics.load(I, b) >>> 0, r = Atomics.load(I, b + 1) >>> 0;
     if (((w - r) >>> 0) < this.nb) {
       const at = this.req + (w & (this.nb - 1)) * this.bw, fr = currentFrame;
-      I[at] = fr % 4294967296 | 0; I[at + 1] = Math.floor(fr / 4294967296); I[at + 2] = 128; I[at + 3] = this.seq;
+      I[at] = fr % 4294967296 | 0; I[at + 1] = Math.floor(fr / 4294967296); I[at + 2] = 128 | (inp.length === 1 ? 0x10000 : inp.length ? 0 : 0x20000); I[at + 3] = this.seq;   // flags: one channel in, or none (engines before layout 4 read 128)
       for (let i = 0; i < 128; i++) { F[at + 4 + i] = L ? L[i] : 0; F[at + 132 + i] = R ? R[i] : 0; }
       // MIDI: take everything the page queued, keep it sorted, and pack the events that fall in this block
       let ew = Atomics.load(I, b + 8) >>> 0, er = Atomics.load(I, b + 9) >>> 0;
@@ -306,7 +306,7 @@ class GWPlug extends AudioWorkletProcessor {  // one plug-in slot: send each blo
     // render runs on (its blocks count as gaps, and the page re-renders that track in the browser)
     if (this.offline && want >= this.seq0 && !this.stalled) { const t0 = Date.now(); let n = 0; while (!this.qS.some(s => s >= want)) { pull(); if ((++n & 1023) === 0 && Date.now() - t0 > 1500) { this.stalled = true; break; } } }
     while (this.qS.length && this.qS[0] < want) { this.qS.shift(); this.qL.shift(); this.qR.shift(); }
-    if (want >= this.seq0 && this.qS.length && this.qS[0] === want) { out[0].set(this.qL.shift()); const rr = this.qR.shift(); if (out[1]) out[1].set(rr); this.qS.shift(); }
+    if (want >= this.seq0 && this.qS.length && this.qS[0] === want) { const ll = this.qL.shift(), rr = this.qR.shift(); if (out[1]) { out[0].set(ll); out[1].set(rr); } else for (let i = 0; i < 128; i++) out[0][i] = (ll[i] + rr[i]) * 0.5; this.qS.shift(); }   // one channel out: the two mixed down (a mono result has both the same)
     else { for (const o of out) o.fill(0); if (want >= this.seq0) { Atomics.add(I, b + 7, 1); this.gaps = (this.gaps | 0) + 1; } }
     return true;
   }

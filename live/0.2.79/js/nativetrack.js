@@ -1,7 +1,8 @@
 /* ============ Native tracks (beta): Synth tracks that run inside the native engine ============
    The track's instrument runs in C++ (native/src/nativetrack.cpp) on the engine's worker threads, one core per busy
    track, through the same slot pipe as VST3 plug-ins: notes go in with their exact sample position, audio comes back
-   a few blocks later. The unbroken run of Prism EQ, Glue Comp and Scorch right after the Synth runs there too; the
+   a few blocks later. The unbroken run of devices right after the Synth that the native engine has (Prism EQ, Glue Comp,
+   Scorch, and from layout 4 Ensemble, Echo Pair, Driftline, Sweep, Phase Flange and Auto Pan) runs there too; the
    browser copies of those devices stay in the project and forward their settings. The rest of the chain, the fader and
    the sends stay here. */
 
@@ -11,21 +12,39 @@ const NT_WAVE = { sine: 0, sawtooth: 1, square: 2, triangle: 3 }, NT_FTYPE = { l
 const ntValue = (k, v) => (k === 'wave1' || k === 'wave2' ? NT_WAVE[v] ?? 1 : k === 'ftype' ? NT_FTYPE[v] ?? 0 : k === 'mono' ? (v ? 1 : 0) : +v || 0);
 
 // Devices the native track can run, and their parameter blocks (device k at 2000 + k*100; see nativetrack.cpp).
-const NT_MAX_DEV = 8, NT_DEV = { eq: 1, comp: 2, sat: 3 };
+const NT_MAX_DEV = 8, NT_DEV = { eq: 1, comp: 2, sat: 3, chorus: 4, delay: 5, tape: 6, filter: 7, phaser: 8, autopan: 9 };
 const NT_EQ_TYPES = ['bell', 'low shelf', 'high shelf', 'low cut', 'high cut', 'notch', 'band pass'], NT_SAT_STYLES = ['Tube', 'Tape', 'Transistor', 'Fold', 'Crush'];
-// Engines from before effects ran natively (layout nativeTracks 1) keep every device in the browser.
-// Linear-phase EQ and a sidechained comp need the browser (a long FIR, another track's signal), so they end the run.
+const NT_SHAPES = ['sine', 'triangle', 'square', 'sawtooth'], NT_FILTERS = ['lowpass', 'highpass', 'bandpass', 'notch'];
+// Devices whose browser version always gives two channels: after one of them the track is stereo (its pan law changes).
+const NT_WIDE = new Set(['comp', 'chorus', 'delay', 'tape', 'autopan']);
+// Engines from before effects ran natively (layout nativeTracks 1) keep every device in the browser; the time-based
+// devices need layout 4. Linear-phase EQ and a sidechained comp need the browser (a long FIR, another track's signal),
+// so they end the run.
 function ntDevOk(d) {
-  if (d.type === 'eq') return !d.p.linear && d.p.bands.length <= 8 && d.p.bands.every(b => NT_EQ_TYPES.includes(b.type));
-  if (d.type === 'comp') return !d.p.sc;
-  if (d.type === 'sat') return NT_SAT_STYLES.includes(d.p.style);
+  const p = d.p, v = (NE.L && NE.L.nativeTracks) || 0;
+  if (d.type === 'eq') return !p.linear && p.bands.length <= 8 && p.bands.every(b => NT_EQ_TYPES.includes(b.type));
+  if (d.type === 'comp') return !p.sc;
+  if (d.type === 'sat') return NT_SAT_STYLES.includes(p.style);
+  if (v < 4) return false;
+  if (d.type === 'chorus' || d.type === 'delay' || d.type === 'tape') return true;
+  if (d.type === 'filter') return NT_FILTERS.includes(p.type) && NT_SHAPES.includes(p.shape);
+  if (d.type === 'phaser') return p.mode === 'phaser' || p.mode === 'flanger';
+  if (d.type === 'autopan') return (p.mode === 'pan' || p.mode === 'tremolo') && NT_SHAPES.includes(p.shape);
   return false;
 }
-function ntDevParams(d) {   // [offset, value] pairs inside the device's block
-  const p = d.p, out = [[0, NT_DEV[d.type]]];
+// [offset, value] pairs inside the device's block. Tempo-synced times and rates go over already worked out (the device
+// sends them again when the tempo changes), with the same clamps the browser version applies.
+function ntDevParams(d) {
+  const p = d.p, out = [[0, NT_DEV[d.type]]], put = a => a.forEach((v, i) => out.push([10 + i, +v || 0]));
   if (d.type === 'eq') { out.push([1, p.bands.length], [2, +p.out || 0]); p.bands.forEach((b, i) => { const o = 10 + i * 6; out.push([o, b.on ? 1 : 0], [o + 1, NT_EQ_TYPES.indexOf(b.type)], [o + 2, +b.f], [o + 3, +b.g || 0], [o + 4, +b.q || 1], [o + 5, +b.slope || 12]); }); }
   else if (d.type === 'comp') ['thresh', 'ratio', 'attack', 'release', 'knee', 'makeup', 'mix'].forEach((k, i) => out.push([10 + i, +p[k]]));
-  else if (d.type === 'sat') [NT_SAT_STYLES.indexOf(p.style), +p.drive, +p.tone, +p.lowcut, p.punish ? 1 : 0, +p.mix, +p.out].forEach((v, i) => out.push([10 + i, v]));
+  else if (d.type === 'sat') put([NT_SAT_STYLES.indexOf(p.style), p.drive, p.tone, p.lowcut, p.punish ? 1 : 0, p.mix, p.out]);
+  else if (d.type === 'chorus') put([p.rate, p.depth, p.delay, p.fb, p.width, p.mix]);
+  else if (d.type === 'delay') put([p.sync ? divSec(p.divL) : p.msL / 1000, p.sync ? divSec(p.divR) : p.msR / 1000, p.ping ? 1 : 0, p.fb, p.freq, p.width, p.mix]);
+  else if (d.type === 'tape') put([p.sync ? divSec(p.div) : p.ms / 1000, p.fb, p.sat, p.wow, p.flutter, p.lowcut, p.highcut, p.spread, p.mix]);
+  else if (d.type === 'filter') put([NT_FILTERS.indexOf(p.type), p.cutoff, p.res, p.steep ? 1 : 0, NT_SHAPES.indexOf(p.shape), p.sync ? 1 / divSec(p.div) : p.rate, p.depth]);
+  else if (d.type === 'phaser') put([p.mode === 'flanger' ? 1 : 0, p.freq, p.delay, p.sync ? 1 / divSec(p.div) : p.rate, p.depth, p.fb, p.mix]);
+  else if (d.type === 'autopan') put([p.mode === 'tremolo' ? 1 : 0, NT_SHAPES.indexOf(p.shape), p.sync ? 1 / divSec(p.div) : p.rate, p.amount]);
   return out;
 }
 // The devices a native track takes over: every switched-on device up to the first one it can't run (switched-off ones
@@ -63,7 +82,7 @@ class NTDevHost {
         if (gr && gr.get) Object.defineProperty(r, 'reductionDb', { configurable: true, get() { const o = this._ntOwner; return o ? o.gr(this.d) : gr.get.call(this); } });
       }
     });
-    const stereo = run.some(d => d.type === 'comp'); if (stereo !== this.stereo) { this.stereo = stereo; this.wireOut(); }
+    const stereo = run.some(d => NT_WIDE.has(d.type)); if (stereo !== this.stereo) { this.stereo = stereo; this.wireOut(); }
     // a Prism EQ's spectrum display listens to the track's native output instead of its own (now silent) nodes
     this.ans.forEach(a => { try { this.out.disconnect(a); } catch (e) { } }); this.ans = run.filter(d => d.type === 'eq').map(d => devRT(d).an).filter(Boolean); this.ans.forEach(a => this.out.connect(a));
     this.sendDevs(); return ids;
@@ -129,7 +148,7 @@ class NativeSynth extends NTDevHost {
 }
 
 /* Native inserts (Phase 2): an audio track, or a MIDI track whose instrument plays in the browser (drums, sampler and the
-   other Web Audio instruments), runs the leading run of its Prism EQ, Glue Comp and Scorch in a native slot in effect
+   other Web Audio instruments), runs the leading run of devices the native engine has in a native slot in effect
    mode. The clips and the instrument stay here (warp, fades, comping all keep working); the insert hands their audio
    back exactly lag blocks late, so the track's audio clips start that much early and its notes go in that much early. */
 const NT_INSERT_INST = new Set(['drums', 'synth', 'sampler', 'fm', 'wave', 'epiano', 'pluck', 'multi']);
@@ -145,16 +164,20 @@ class NativeInsert extends NTDevHost {
     const ready = () => { const cur = (RT.get(t.id) || {}).nx, o = cur && cur.t === t && !cur.dead ? cur : this; if (o.dead) return; o._dl = {}; o._dk = []; o.rate(); o.sendDevs(); };
     const id = nxId(t), s = neSlotOf(id) || neLoad(id, { format: 'native', uid: 'synth', name: 'Insert' }, null, ready);
     if (!s) return; this.slot = s.slot;
-    // one input, and no fixed output width: the output has as many channels as the input, so a mono clip keeps the
-    // strip's mono pan law exactly as the browser chain would
-    this.node = new AudioWorkletNode(ctx, 'gw-plug', { numberOfInputs: 1, numberOfOutputs: 1, processorOptions: { ...NE.L, sab: NE.sab, slotBase: neSlotBase(s.slot), lag: NE.lag, offline: isOffline() } });
-    this.input.connect(this.node);
-    // a Glue Comp always gives two channels in the browser: up-mix to match
-    this.st = ctx.createGain(); this.st.channelCount = 2; this.st.channelCountMode = 'explicit'; this.st.channelInterpretation = 'speakers';
-    this.wireOut(); this.rate();
+    this.makeNode(); this.rate();
   }
-  // connected only while in use: even silent, a 2-channel node on the output would make a mono track stereo
-  wireOut() { if (!this.node) return; try { this.node.disconnect(); } catch (e) { } try { this.st.disconnect(); } catch (e) { } if (this.stereo) { this.node.connect(this.st); this.st.connect(this.out); } else this.node.connect(this.out); }
+  // One input. While no device that always gives two channels is taken over, the output has as many channels as the
+  // input, so a mono clip keeps the strip's mono pan law exactly as the browser chain would. Once one is, the output is
+  // fixed at two channels. A node's output width is set when it's made, so a change of width makes a new node on the
+  // same slot (the old one stops first; the slot's state, delay lines and all, carries on).
+  makeNode() {
+    if (this.slot == null || this.dead) return;
+    if (this.node) { this.node.port.postMessage('stop'); try { this.node.disconnect(); } catch (e) { } try { this.input.disconnect(this.node); } catch (e) { } }
+    this.wide = this.stereo;
+    this.node = new AudioWorkletNode(ctx, 'gw-plug', { numberOfInputs: 1, numberOfOutputs: 1, ...(this.wide ? { outputChannelCount: [2] } : {}), processorOptions: { ...NE.L, sab: NE.sab, slotBase: neSlotBase(this.slot), lag: NE.lag, offline: isOffline() } });
+    this.input.connect(this.node); this.node.connect(this.out);
+  }
+  wireOut() { if (this.node && this.wide !== this.stereo) this.makeNode(); }
   lead() { return this.active ? NE.lag * 128 / ctx.sampleRate : 0; }
   // a time moved early by the lead, worked out in frames so it lands on the same sample grid as the unmoved time
   early(time) { const sr = ctx.sampleRate; return this.active ? (time * sr - NE.lag * 128) / sr : time; }
