@@ -1,8 +1,8 @@
 {
- "version": "0.2.74",
+ "version": "0.2.75",
  "shell": 4,
- "date": "2026-12-19T19:59:48.695Z",
- "notes": "Test notes: Phase 2 status, export safety net, capacity finding",
+ "date": "2026-12-19T21:14:25.446Z",
+ "notes": "Native effects: Ensemble, Echo Pair, Driftline, Sweep, Phase Flange and Auto Pan run in the native engine",
  "files": [
   {
    "path": "css/base.css",
@@ -66,8 +66,8 @@
   },
   {
    "path": "js/core.js",
-   "size": 23943,
-   "sha256": "fecc611328242185099a0efb42bdeaa045746e93cccfcc1a6aea8d2b894b4254"
+   "size": 24230,
+   "sha256": "5d4c1946318d0df1eeb08dde6abb63b412074de220359b4e9ae3c345bab17dfb"
   },
   {
    "path": "js/devices.js",
@@ -176,8 +176,8 @@
   },
   {
    "path": "js/nativetrack.js",
-   "size": 17554,
-   "sha256": "a122e37c03863de4f4d2e54b76ac8a2b82a6e7a760bb27a7d7183f57928da790"
+   "size": 19693,
+   "sha256": "7fbbf1a7a69f76619c9900d21bf24403a6526ec47d81d2fe06cf9902a8b6ec29"
   },
   {
    "path": "js/packs-data.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "0fb8f9550e1ebef5ed5b5d075fc53808c6335a95f10024c1c53f1959782bda97"
+   "sha256": "f22ee29eb8d67139f007b1ea96c909464106297371435ea5dc0d9cada0a993ae"
   }
  ]
 }

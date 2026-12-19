@@ -7,7 +7,7 @@ const ui = {
     $('#play').classList.toggle('on', T.playing); $('#rec').classList.toggle('on', T.rec); $('#midiOd').classList.toggle('on', !!V.midiOd); $('#capture').classList.toggle('hot', CAPTURE.length > 0);
     $('#metro').classList.toggle('on', !!S.metro); $('#loopBtn').classList.toggle('on', S.loop.on);
     $('#follow').classList.toggle('on', V.follow); $('#autoBtn').classList.toggle('on', V.autoMode); $$('[data-col]').forEach(x => x.classList.toggle('on', !!V[{ io: 'showIO', r: 'showR', m: 'showM', d: 'showD' }[x.dataset.col]])); $('#autoArm').classList.toggle('on', !!V.autoArm); $('#reAuto').classList.toggle('hot', OVERRIDES.size > 0); $('#reAuto').disabled = !OVERRIDES.size;
-    $('#root').value = S.root; $('#scale').value = S.scale; $('#snapBtn').classList.toggle('on', V.snap);
+    $('#root').value = S.root; $('#scale').value = S.scale; $('#snapBtn').classList.toggle('on', V.snap); $('#drawBtn').classList.toggle('on', !!V.draw);
     $('#sig').value = SIG().join('/'); { const P = S.prefs || {}, ci = P.countIn || 0, pr = P.preRoll || 0, po = P.postRoll || 0, bars = n => n + ' bar' + (n > 1 ? 's' : ''); $('#countIn').classList.toggle('on', !!(ci || pr || po)); $('#countIn .badge').textContent = ci ? String(ci) : pr ? 'P' : ''; $('#countIn').title = `Record options. Count-in: ${ci ? bars(ci) : 'off'}. Pre-roll: ${pr ? bars(pr) : 'off'}. Post-roll: ${po ? bars(po) : 'off'}. Click to change.`; } S.punch = S.punch || {}; $('#punchIn').classList.toggle('on', !!S.punch.in); $('#punchOut').classList.toggle('on', !!S.punch.out);
     const nb = SIG()[0], beats = $('#beats'); if (beats.children.length !== Math.min(nb, 12)) beats.innerHTML = '<i></i>'.repeat(Math.min(nb, 12));
     $('#loopStart').textContent = barsBeats(S.loop.start); $('#loopLen').textContent = barsBeatsLen(S.loop.end - S.loop.start);
@@ -90,6 +90,7 @@ function bindHeaders() {
     }
     if (h && h.tagName !== 'DIV') return;
     if (e.shiftKey || e.ctrlKey || e.metaKey) V.selTracks.add(b.id); else if (!V.selTracks.has(b.id)) V.selTracks = new Set([b.id]);
+    V.trackFocus = true; if (V.selClips.size || V.time) { V.selClips.clear(); V.time = null; }   // Delete, Ctrl+D and Ctrl+R now act on the tracks
     // drag a header up or down to reorder; drop on the middle of a group to put it inside
     if (S.tracks.includes(b) && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       const y0 = e.clientY; let drag = false, drop = null; const line = document.createElement('div'); line.className = 'hdrdrop';
@@ -165,8 +166,8 @@ function bindHeaders() {
     if (d) { pushUndo('Add device'); b.devices.push(newDevice(d)); rewire(b); V.selTracks = new Set([b.id]); V.detail = 'devices'; ui.all(); }
     if (i && b.kind === 'midi') addInstrumentTrack(i, b); });
 }
-function duplicateTrack(t) { if (t.kind === 'group') return toast('Duplicate the tracks inside the group instead'); pushUndo('Duplicate track'); const c = deep(t); c.id = uid(); c.name = t.name + ' copy'; c.arm = false; const idMap = {}; c.devices.forEach(d => { const n = uid(); idMap[d.id] = n; d.id = n; }); const remap = k => k.replace(/^(dev|eqf|eqg):([^:]+)/, (m, kind, id) => `${kind}:${idMap[id] || id}`); c.auto = Object.fromEntries(Object.entries(c.auto).map(([k, v]) => [remap(k), v])); if (c.autoShow) c.autoShow = remap(c.autoShow); delete c.frozen; c.clips.forEach(k => (k.id = uid())); S.tracks.splice(S.tracks.indexOf(t) + 1, 0, c); buildBus(c, 'track'); V.selTracks = new Set([c.id]); ui.all(); }
-function deleteTrack(t) { pushUndo('Delete track'); if (t.kind === 'group') S.tracks.forEach(x => { if (x.group === t.id) x.group = t.group || null; }); removeBus(t); S.tracks = S.tracks.filter(x => x !== t); if (V.editClip && !clipById(V.editClip)) V.editClip = null; if (t.kind === 'group') rebuildAll(); applyAllMix(); ui.all(); }
+function duplicateTrack(t, quiet) { if (t.kind === 'group') return toast('Duplicate the tracks inside the group instead'); if (!quiet) pushUndo('Duplicate track'); const c = deep(t); c.id = uid(); c.name = t.name + ' copy'; c.arm = false; const idMap = {}; c.devices.forEach(d => { const n = uid(); idMap[d.id] = n; d.id = n; }); const remap = k => k.replace(/^(dev|eqf|eqg):([^:]+)/, (m, kind, id) => `${kind}:${idMap[id] || id}`); c.auto = Object.fromEntries(Object.entries(c.auto).map(([k, v]) => [remap(k), v])); if (c.autoShow) c.autoShow = remap(c.autoShow); delete c.frozen; c.clips.forEach(k => (k.id = uid())); S.tracks.splice(S.tracks.indexOf(t) + 1, 0, c); buildBus(c, 'track'); V.selTracks = new Set([c.id]); ui.all(); return c; }
+function deleteTrack(t, quiet) { if (!quiet) pushUndo('Delete track'); if (t.kind === 'group') S.tracks.forEach(x => { if (x.group === t.id) x.group = t.group || null; }); removeBus(t); S.tracks = S.tracks.filter(x => x !== t); if (V.editClip && !clipById(V.editClip)) V.editClip = null; if (t.kind === 'group') rebuildAll(); applyAllMix(); ui.all(); }
 function addTrack(kind, instType) { pushUndo('Insert track'); const t = newTrack(kind, instType); const after = S.tracks.findIndex(x => V.selTracks.has(x.id)); S.tracks.splice(after >= 0 ? after + 1 : S.tracks.length, 0, t); buildBus(t, 'track'); V.selTracks = new Set([t.id]); ui.all(); return t; }
 function addInstrumentTrack(spec, onto) { // spec: "synth", "drums", "sampler", "synth:Preset" or "sound:Name"
   if (spec.startsWith('sound:')) return addSound(spec.slice(6), onto);

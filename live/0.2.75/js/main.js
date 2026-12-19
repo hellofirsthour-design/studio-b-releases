@@ -94,7 +94,7 @@ function cmd(name) {
     case 'zoomFit': V.pps = clamp(arr.lanes.clientWidth / (songEnd() + 8), 0.08, 120); V.scrollX = 0; arr.draw(); return;
     case 'loopSel': { const r = V.time || (V.selClips.size ? clipSpan() : null); if (!r) return toast('Select a time range or clips first'); S.loop = { on: true, start: r.a, end: r.b }; markDirty(); ui.transport(); arr.draw(); return; }
     case 'selectAll': V.selClips = new Set(S.tracks.flatMap(t => t.clips.map(c => c.id))); arr.draw(); return;
-    case 'rename': { const sc = selectedClips(); if (sc.length) return renameClip(sc[0].c); const b = busById([...V.selTracks][0]); if (b) askText('Track name', b.name, v => { pushUndo(); b.name = v; ui.headers(); }); return; }
+    case 'rename': { const sc = V.trackFocus ? [] : selectedClips(); if (sc.length) return renameClip(sc[0].c); const b = busById([...V.selTracks][0]); if (b) askText('Track name', b.name, v => { pushUndo(); b.name = v; ui.headers(); }); return; }
     case 'newClip': {
       const t = S.tracks.find(x => V.selTracks.has(x.id) && x.kind === 'midi') || S.tracks.find(x => x.kind === 'midi'); if (!t) return toast('Insert a MIDI track first (Ctrl+Shift+T)');
       pushUndo('Insert clip'); const a = V.time ? V.time.a : arr.snapFloor(V.insert), len = V.time ? V.time.b - V.time.a : SPB();
@@ -111,6 +111,7 @@ function cmd(name) {
       V.selClips = new Set(ids); const span = Math.max(...CLIPBOARD.map(x => x.c.start + x.c.len)); V.insert = at + span; arr.draw(); return;
     }
     case 'duplicate': {
+      if (V.trackFocus && !V.time) { const ts = S.tracks.filter(t => V.selTracks.has(t.id) && t.kind !== 'group'); if (!ts.length) return; pushUndo('Duplicate track'); const made = ts.map(t => duplicateTrack(t, true)).filter(Boolean); V.selTracks = new Set(made.map(t => t.id)); ui.all(); return; }
       if (V.time && !V.selClips.size) { // duplicate a time range on its tracks
         pushUndo('Duplicate'); const { a, b } = V.time, len = b - a;
         S.tracks.filter(t => V.time.tracks.has(t.id)).forEach(t => { const copies = []; t.clips.forEach(c => { const s0 = Math.max(a, c.start), e0 = Math.min(b, c.start + c.len); if (e0 <= s0) return; const k = deep(c); k.id = uid(); k.offset = c.offset + (s0 - c.start); k.start = s0 + len; k.len = e0 - s0; copies.push(k); }); clearRange(t, b, b + len); t.clips.push(...copies); });
@@ -121,6 +122,7 @@ function cmd(name) {
       V.selClips = new Set(ids); arr.draw(); return;
     }
     case 'delete': {
+      if (V.trackFocus && !V.time) return deleteSelectedTracks();
       if (V.selClips.size) { pushUndo('Delete'); S.tracks.forEach(t => (t.clips = t.clips.filter(c => !V.selClips.has(c.id)))); V.selClips.clear(); if (V.editClip && !clipById(V.editClip)) V.editClip = null; ui.detail(); arr.draw(); return; }
       if (V.time) { pushUndo('Delete'); S.tracks.filter(t => V.time.tracks.has(t.id)).forEach(t => clearRange(t, V.time.a, V.time.b)); allBuses().filter(b => V.time.tracks.has(b.id)).forEach(b => { const k = b.autoShow || 'vol'; if (V.autoMode && b.auto[k]) b.auto[k] = b.auto[k].filter(p => p.t < V.time.a || p.t > V.time.b); }); arr.draw(); }
       return;
@@ -145,6 +147,15 @@ function cmd(name) {
     case 'deactivate': { const sc = selectedClips(); if (!sc.length) return; pushUndo('Deactivate'); const on = sc.some(x => !x.c.muted); sc.forEach(x => (x.c.muted = on)); arr.draw(); return; }
   }
 }
+// Delete the tracks you clicked (their names), as one undo step; the next track down gets selected
+function deleteSelectedTracks() {
+  const ts = S.tracks.filter(t => V.selTracks.has(t.id)); if (!ts.length) return;
+  const i0 = S.tracks.indexOf(ts[0]); pushUndo(ts.length > 1 ? 'Delete tracks' : 'Delete track');
+  ts.forEach(t => S.tracks.includes(t) && deleteTrack(t, true));
+  const next = S.tracks[Math.min(i0, S.tracks.length - 1)]; V.selTracks = new Set(next ? [next.id] : []); if (!next) V.trackFocus = false; ui.all();
+}
+// Draw mode (B), shared by the arrangement and the clip editor, like Ableton's
+function setDraw(on) { V.draw = on; roll.draw = on; ui.transport(); if (roll.clip && roll.cv && roll.cv.isConnected) { const f = document.activeElement === roll.cv; roll.mount(); if (f) $('#roll').focus(); } arr.draw(); toast(on ? 'Draw mode: click or drag to draw clips and notes (B to go back)' : 'Select mode'); }
 const clipSpan = () => { const sc = selectedClips(); return { a: Math.min(...sc.map(x => x.c.start)), b: Math.max(...sc.map(x => x.c.start + x.c.len)) }; };
 function zoomBy(k) { const cx = V.insert >= V.scrollX && V.insert <= arr.pos(arr.lanes.clientWidth) ? V.insert : arr.pos(arr.lanes.clientWidth / 2); const x = arr.x(cx); zoomSmooth((ZOOM.t ? ZOOM.t.pps : V.pps) * k, cx, x); }
 // the clip and devices panel at the bottom can be hidden; a slim bar brings it back
@@ -202,6 +213,8 @@ function bindKeys() {
       return; // the native menu handles the rest in the desktop app
     }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return cmd('delete'); }
+    if (k === 'b' && !e.shiftKey && !e.altKey && !e.repeat) { e.preventDefault(); return setDraw(!V.draw); }
+    if (e.key === 'Escape') { if (V.selClips.size || V.time) { V.selClips.clear(); V.time = null; arr.draw(); } return; }
     if (k === 'a') { cmd('toggleAuto'); return; }
     if (k === 'm' && !e.repeat) { KB.on = !KB.on; $('#kbBtn').classList.toggle('on', KB.on); toast(KB.on ? 'Computer MIDI keyboard on: A W S E D F T G Y H U J K, Z/X octave' : 'Computer MIDI keyboard off'); return; }
     if (k === 'o' && !e.shiftKey) { S.metro = !S.metro; ui.transport(); return; }
@@ -243,6 +256,7 @@ function bindBar() {
   $('#loopBtn').onclick = () => { S.loop.on = !S.loop.on; ui.transport(); arr.draw(); };
   $('#follow').onclick = () => cmd('toggleFollow');
   $('#autoBtn').onclick = () => cmd('toggleAuto');
+  $('#drawBtn').onclick = () => setDraw(!V.draw);
   $('#snapBtn').onclick = () => { V.snap = !V.snap; ui.transport(); };
   $('#autoArm').onclick = () => { V.autoArm = !V.autoArm; ui.transport(); toast(V.autoArm ? 'Automation Arm on: move controls while playing to record them' : 'Automation Arm off'); };
   $('#reAuto').onclick = () => reenableAutomation();
@@ -347,7 +361,7 @@ async function demoProject() {
   // every launch starts a fresh set (your default set if you saved one); the demo song is on the New menu. Tests ask for the demo with ?demo.
   if (pending) await openPath(pending); else if (!(await offerRecovery())) { if (/[?&]demo/.test(location.search)) await loadProjectObj(await demoProject()); else await newProject(); }
   V.selTracks = new Set(S.tracks[0] ? [S.tracks[0].id] : []); ui.all(); V.dirty = false; ui.title();
-  if (IS_DESKTOP) { NATIVE.onMenu(c => { const a = document.activeElement, txt = a && (a.tagName === 'INPUT' && a.type !== 'range' || a.tagName === 'TEXTAREA'); const ed = { copy: 'copy', cut: 'cut', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo', delete: 'delete' }[c]; if (txt && ed) { document.execCommand(ed); return; } cmd(c); }); NATIVE.onOpenPath(p => confirmLeave(() => openPath(p))); if (NATIVE.onUpdate) { NATIVE.onUpdate(showUpdate); NATIVE.appInfo().then(i => i.update && showUpdate(i.update)); } }
+  if (IS_DESKTOP) { NATIVE.onMenu(c => { const a = document.activeElement, txt = a && (a.tagName === 'INPUT' && a.type !== 'range' || a.tagName === 'TEXTAREA'); const ed = { copy: 'copy', cut: 'cut', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo', delete: 'delete' }[c]; if (txt && ed) { document.execCommand(ed); return; } const rk = { copy: 'c', cut: 'x', paste: 'v', duplicate: 'd', selectAll: 'a', quantize: 'u', split: 'e', consolidate: 'j' }[c]; if (rk && rollKey({ key: rk, ctrlKey: true, metaKey: true, shiftKey: false, altKey: false, repeat: false, preventDefault() { } })) return; cmd(c); }); NATIVE.onOpenPath(p => confirmLeave(() => openPath(p))); if (NATIVE.onUpdate) { NATIVE.onUpdate(showUpdate); NATIVE.appInfo().then(i => i.update && showUpdate(i.update)); } }
   requestAnimationFrame(frame);
   const resume = () => { if (ctx.state !== 'running') ctx.resume(); }; document.addEventListener('pointerdown', resume, { once: true }); document.addEventListener('keydown', resume, { once: true });
   window.SB_booted = true;
