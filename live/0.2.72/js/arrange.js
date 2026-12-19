@@ -257,7 +257,7 @@ const arr = {
     cv.addEventListener('pointerleave', () => { if (this.hoverClip) { this.hoverClip = null; this.draw(); } });
     cv.addEventListener('pointermove', e => { if (this.drag) return; { const bb = cv.getBoundingClientRect(), rr = this.rowAt(e.clientY - bb.top), hh = this.hitClip(rr, e.clientX - bb.left, e.clientY - bb.top), id = hh ? hh.c.id : null; if (id !== this.hoverClip) { this.hoverClip = id; this.draw(); } } const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = this.rowAt(y);
       if (V.autoMode || (r && r.kind === 'auto')) { cv.style.cursor = this.envHit(r, x, y) ? 'grab' : e.altKey ? 'ns-resize' : 'crosshair'; return; }
-      const h = this.hitClip(r, x, y); cv.style.cursor = h && h.zone === 'wm' ? 'col-resize' : !h || h.zone === 'range' ? 'text' : h.zone === 'left' || h.zone === 'right' || h.zone === 'xf' ? 'ew-resize' : h.zone.startsWith('fade') ? 'col-resize' : 'grab'; });
+      const h = this.hitClip(r, x, y); if (V.draw && !h && r && r.kind === 'track' && r.b.kind === 'midi') { cv.style.cursor = 'crosshair'; return; } cv.style.cursor = h && h.zone === 'wm' ? 'col-resize' : !h || h.zone === 'range' ? 'text' : h.zone === 'left' || h.zone === 'right' || h.zone === 'xf' ? 'ew-resize' : h.zone.startsWith('fade') ? 'col-resize' : 'grab'; });
     cv.addEventListener('dblclick', e => {
       const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = this.rowAt(y); if (!r || V.autoMode) return;
       const h = this.hitClip(r, x, y);
@@ -274,7 +274,7 @@ const arr = {
   envHit(r, x, y) { if (!r) return null; const p = this.envParam(r.b, r), pts = r.b.auto[p.key] || []; const pt = pts.find(q => Math.hypot(this.x(q.t) - x, this.envY(r, p, q.v) - y) < 7); return pt ? { r, p, pt } : null; },
   down(e) {
     const cv = this.lanes, b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = this.rowAt(y);
-    if (e.button === 2) return; cv.setPointerCapture(e.pointerId); cv.focus();
+    if (e.button === 2) return; cv.setPointerCapture(e.pointerId); cv.focus(); V.trackFocus = false;
     if (!r) { V.selClips.clear(); V.time = null; this.draw(); return; }
     if (r.kind === 'track' || r.kind === 'return' || r.kind === 'master') { if (!e.shiftKey && !(e.ctrlKey || e.metaKey)) V.selTracks = new Set([r.b.id]); else V.selTracks.add(r.b.id); }
     if (r.kind === 'take') {
@@ -305,6 +305,15 @@ const arr = {
       this.draw(); return;
     }
     let hit = this.hitClip(r, x, y); const pos = this.pos(x);
+    // draw mode (B): click or drag on an empty stretch of a MIDI track to draw a clip
+    if (V.draw && !hit && r.kind === 'track' && r.b.kind === 'midi' && !r.b.frozen) {
+      const t = r.b, g = this.gridStep(), a = Math.floor(pos / g + 1e-9) * g, c = newMidiClip(a, SPB(), t.name); let moved = false;
+      pushUndo('Draw clip'); c.len = g; c.bars = Math.max(0.25, g / 16); t.clips.push(c); V.selClips = new Set([c.id]); V.time = null; this.drag = true;
+      cv.onpointermove = ev => { const p = this.pos(ev.clientX - b.left); if (!moved && Math.abs(ev.clientX - e.clientX) < 4) return; moved = true; c.len = Math.max(g, Math.ceil((p - a) / g - 1e-9) * g); c.bars = Math.max(0.25, c.len / 16); showTip(ev, 'Length ' + barsBeatsLen(c.len)); this.draw(); };
+      cv.onpointerup = () => { cv.onpointermove = null; this.drag = false; hideTip(); if (!moved) { c.len = Math.max(g, SPB()); c.bars = c.len / 16; }
+        t.clips = t.clips.filter(k => k !== c); clearRange(t, c.start, c.start + c.len); t.clips.push(c); openClip(c); if (T.playing) play(nowPos()); this.draw(); };
+      this.draw(); return;
+    }
     if (hit && r.b.frozen && hit.zone !== 'range') { toast(`${r.b.name} is frozen. Unfreeze it (right-click the track) to edit its clips.`); hit = { c: hit.c, zone: 'range' }; }
     let bodyClip = null; if (hit && hit.zone === 'range') { V.editClip = hit.c.id; ui.detail(); bodyClip = hit.c; hit = null; }
     if (hit) {

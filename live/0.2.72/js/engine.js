@@ -54,10 +54,11 @@ function buildMaster() {
   M.click = ctx.createGain(); M.click.gain.value = 0.35; if (!isOffline()) M.click.connect(GP.clickCue ? liveOut('cue') : liveOut('main'));
   M.cue = ctx.createGain(); M.cue.gain.value = 0.8; if (!isOffline()) M.cue.connect(liveOut('cue'));
 }
-function chain(src, devices, dest) {
+function chain(src, devices, dest, inst) {
   try { src.disconnect(); } catch (e) { }
-  let prev = src;
-  for (const d of devices) { const r = devRT(d); try { r.output.disconnect(); } catch (e) { } if (d.on) { prev.connect(r.input); prev = r.output; } }
+  let prev = src; const native = inst && inst.absorb ? inst.absorb(devices) : null;   // devices a native track runs itself
+  if (inst && inst.insert) { try { inst.out.disconnect(); } catch (e) { } inst.ans.forEach(a => inst.out.connect(a)); if (inst.active) { src.connect(inst.input); prev = inst.out; } }   // a native insert runs them on the way in
+  for (const d of devices) { const r = devRT(d); try { r.output.disconnect(); } catch (e) { } if (d.on && !(native && native.has(d.id))) { prev.connect(r.input); prev = r.output; } }
   prev.connect(dest);
 }
 function rewireMaster() { chain(M.in, S.master.devices, M.out); M.out.gain.value = faderGain(S.master.vol); }
@@ -102,7 +103,7 @@ function wireSidechains() {
     if (r.scSrc) { try { r.scSrc.disconnect(r.sc); } catch (e) { } r.scSrc = null; }
     const src = d.p.sc && RT.get(d.p.sc); if (src) { src.mute.connect(r.sc, 0, 1); r.scSrc = src.mute; } }));
 }
-function rewire(b) { if (!isOffline()) schedulePDC(); if (NE.on && !isOffline()) setTimeout(neSyncProject, 0); if (b && b._rack) return rackRebuild(b._rack); if (b === S.master) return rewireMaster(); const r = RT.get(b.id); if (!r) return; if (b.frozen) { try { r.in.disconnect(); } catch (e) { } b.devices.forEach(d => { const x = DEV_RT.get(d.id); if (x) try { x.output.disconnect(); } catch (e) { } }); if (r.inst) r.inst.allOff(ctx.currentTime); return; } chain(r.in, b.devices, r.pre); }
+function rewire(b) { if (!isOffline()) schedulePDC(); if (NE.on && !isOffline()) setTimeout(neSyncProject, 0); if (b && b._rack) return rackRebuild(b._rack); if (b === S.master) return rewireMaster(); const r = RT.get(b.id); if (!r) return; if (b.frozen) { try { r.in.disconnect(); } catch (e) { } b.devices.forEach(d => { const x = DEV_RT.get(d.id); if (x) try { x.output.disconnect(); } catch (e) { } }); if (r.inst) r.inst.allOff(ctx.currentTime); if (r.nx) { r.nx.dispose(); r.nx = null; } return; } chain(r.in, b.devices, r.pre, (typeof ntInsertFor !== 'undefined' && (b.kind === 'audio' || b.kind === 'midi') && ntInsertFor(b, r)) || r.inst); }
 const anySolo = () => S.tracks.some(t => t.solo) || (S.vcas || []).some(v => v.solo && vcaMembers(v).length);
 /* VCAs, as in Pro Tools: a fader with no audio of its own. Its level scales every member's fader, and its mute and solo
    mute and solo the members. Mix groups link their members' faders (relative, in dB), mutes and solos. */
@@ -144,7 +145,7 @@ const gainToFader = g => Math.sqrt(Math.max(0, g) / 1.6);
 const faderDb = v => (v <= 0 ? '-inf' : gainToDb(faderGain(v)).toFixed(1));
 function rebuildAll() {
   stopSources(ctx.currentTime);
-  for (const r of RT.values()) { try { r.mute.disconnect(); r.in.disconnect(); } catch (e) { } if (r.inst) { r.inst.allOff(ctx.currentTime); if (r.inst.dispose) r.inst.dispose(); } }
+  for (const r of RT.values()) { try { r.mute.disconnect(); r.in.disconnect(); } catch (e) { } if (r.inst) { r.inst.allOff(ctx.currentTime); if (r.inst.dispose) r.inst.dispose(); } if (r.nx) { r.nx.dispose(); r.nx = null; } }
   RT.clear(); DEV_RT.forEach(d => d.dispose()); DEV_RT.clear();
   try { M.in.disconnect(); } catch (e) { }
   rewireMaster();
@@ -154,7 +155,7 @@ function rebuildAll() {
   if (!isOffline() && NE.on) { neSyncProject(); schedulePDC(); }
 }
 function removeBus(b) {
-  const r = RT.get(b.id); if (!r) return; if (r.inst) { r.inst.allOff(ctx.currentTime); if (r.inst.dispose) r.inst.dispose(); }
+  const r = RT.get(b.id); if (!r) return; if (r.inst) { r.inst.allOff(ctx.currentTime); if (r.inst.dispose) r.inst.dispose(); } if (r.nx) { r.nx.dispose(); r.nx = null; }
   try { r.mute.disconnect(); } catch (e) { } METER.delete(b.id);
   b.devices.forEach(d => { const x = DEV_RT.get(d.id); if (x) { x.dispose(); DEV_RT.delete(d.id); } });
   RT.delete(b.id);
@@ -317,7 +318,10 @@ function startAudio(t, c, pos, when) {
   const local = pos - c.start, off = pb.secAt(c.loop && c.loopLen > 0.25 && local >= 0 ? c.offset + (local % c.loopLen) : local + c.offset); if (off >= pb.buf.duration || off < -1e-3) return;
   const r = RT.get(t.id); if (!r) return;
   const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = pb.buf; src.playbackRate.value = pb.rate;
-  const w0 = Math.max(ctx.currentTime, when), at = p => w0 + durSec(pos, p - pos), dur = durSec(pos, segEnd - pos);
+  // a native insert hands the track's audio back lag blocks late, so its clips start that much early. A start that would
+  // fall in the past skips into the clip instead, so the clip still lines up.
+  const lead = !c.frozen && r.nx && r.nx.active ? r.nx.lead() : 0, base = lead ? r.nx.early(when) : when, w0 = Math.max(ctx.currentTime, base), skip = lead ? w0 - base : 0;
+  const at = p => (lead ? base : w0) + durSec(pos, p - pos), dur = durSec(pos, segEnd - pos), tEnd = (lead ? base : w0) + dur;
   const startsClip = pos <= a + 1e-6, endsClip = segEnd >= b - 1e-6;
   g.gain.setValueAtTime(startsClip ? 0 : clipGainAt(c, pos, sp), w0);
   if (startsClip) g.gain.linearRampToValueAtTime(clipGainAt(c, Math.min(segEnd, pos + 0.01), sp), at(Math.min(segEnd, pos + 0.01)));
@@ -327,15 +331,15 @@ function startAudio(t, c, pos, when) {
   const regs = [[c.start - hin, bps[1]], [bps[2], end + hout]]; if ((c.xfShape && c.xfShape !== 'linear') || (c.fadeShape && c.fadeShape !== 'linear') || (sp.outShape && sp.outShape !== 'linear')) regs.forEach(([a0, b0]) => { for (let k = 1; k < 8; k++) bps.push(a0 + (b0 - a0) * k / 8); });
   bps.filter(p => p > pos + 0.01 && p < segEnd - 1e-6).sort((x, y) => x - y)
     .forEach(p => g.gain.linearRampToValueAtTime(clipGainAt(c, p, sp), at(p)));
-  g.gain.linearRampToValueAtTime(endsClip ? 0 : clipGainAt(c, segEnd, sp), w0 + dur);
+  g.gain.linearRampToValueAtTime(endsClip ? 0 : clipGainAt(c, segEnd, sp), tEnd);
   let last = g;
   // clip envelopes: gain (dB) and pan drawn in the clip, relative to the clip start
   const env = c.env || {};
-  if (env.gain && env.gain.length) { const eg = ctx.createGain(); const gv = x => dbToGain(autoValue(env.gain, x)); eg.gain.setValueAtTime(gv(pos - c.start), w0); env.gain.forEach(q => { const p = c.start + q.t; if (p > pos && p < segEnd) eg.gain.linearRampToValueAtTime(gv(q.t), at(p)); }); eg.gain.linearRampToValueAtTime(gv(segEnd - c.start), w0 + dur); last.connect(eg); last = eg; }
-  if (env.pan && env.pan.length) { const ep = ctx.createStereoPanner(); ep.pan.setValueAtTime(autoValue(env.pan, pos - c.start), w0); env.pan.forEach(q => { const p = c.start + q.t; if (p > pos && p < segEnd) ep.pan.linearRampToValueAtTime(q.v, at(p)); }); ep.pan.linearRampToValueAtTime(autoValue(env.pan, segEnd - c.start), w0 + dur); last.connect(ep); last = ep; }
+  if (env.gain && env.gain.length) { const eg = ctx.createGain(); const gv = x => dbToGain(autoValue(env.gain, x)); eg.gain.setValueAtTime(gv(pos - c.start), w0); env.gain.forEach(q => { const p = c.start + q.t; if (p > pos && p < segEnd) eg.gain.linearRampToValueAtTime(gv(q.t), at(p)); }); eg.gain.linearRampToValueAtTime(gv(segEnd - c.start), tEnd); last.connect(eg); last = eg; }
+  if (env.pan && env.pan.length) { const ep = ctx.createStereoPanner(); ep.pan.setValueAtTime(autoValue(env.pan, pos - c.start), w0); env.pan.forEach(q => { const p = c.start + q.t; if (p > pos && p < segEnd) ep.pan.linearRampToValueAtTime(q.v, at(p)); }); ep.pan.linearRampToValueAtTime(autoValue(env.pan, segEnd - c.start), tEnd); last.connect(ep); last = ep; }
   src.connect(g); last.connect(c.frozen ? r.frz : r.in);
   if (c.loop && c.loopLen > 0.25 && !c.frozen) { src.loop = true; src.loopStart = Math.max(0, pb.secAt(c.offset)); src.loopEnd = Math.min(pb.buf.duration, pb.secAt(c.offset + c.loopLen)); }
-  src.start(w0, Math.max(0, off), c.loop ? undefined : dur * pb.rate + 0.01); src.stop(w0 + dur + 0.02);
+  src.start(w0, Math.max(0, off + skip * pb.rate), c.loop ? undefined : Math.max(0.001, (dur - skip) * pb.rate + 0.01)); src.stop(tEnd + 0.02);
   const h = { src, g, clip: c }; T.srcs.push(h); src.onended = () => { T.srcs = T.srcs.filter(x => x !== h); };
   T.started.add(c.id);
 }

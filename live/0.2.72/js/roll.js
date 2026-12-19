@@ -23,7 +23,7 @@ const roll = {
       this.clip = null; return;
     }
     const { t, c } = cc; if (this.clip !== c) { this.sel.clear(); if (!(this.clip && V.selClips.has(this.clip.id) && V.selClips.has(c.id))) { this.scrollY = null; this.scrollX = 0; this.zoom = 1; } }
-    this.clip = c; this.track = t; if (t.inst.type === 'drums' && this._lastKind !== 'drums') this.draw = true; this._lastKind = t.inst.type;
+    this.clip = c; this.track = t; this.draw = !!V.draw; this._lastKind = t.inst.type;   // one draw mode for the whole app (B)
     pane.innerHTML = `<div class="clipwrap">
       <aside class="clipside">
         <label class="fld"><span>Clip name</span><input id="cName" value="${esc(c.name)}"></label>
@@ -93,7 +93,7 @@ const roll = {
     if (pane.querySelector('#cGrooveCommit')) pane.querySelector('#cGrooveCommit').onclick = () => commitGroove(this.clip);
     pane.querySelector('#cName').onchange = e => { pushUndo(); this.clip.name = e.target.value || 'Clip'; arr.draw(); markDirty(); };
     pane.querySelector('#cLen').onclick = e => { const b = e.target.closest('[data-len]'); if (!b) return; pushUndo(); this.clip.bars = +b.dataset.len * SPB() / 16; arr.draw(); this.mount(); };
-    pane.querySelectorAll('[data-mode]').forEach(b => (b.onclick = () => { this.draw = b.dataset.mode === 'draw'; this.mount(); }));
+    pane.querySelectorAll('[data-mode]').forEach(b => (b.onclick = () => { V.draw = this.draw = b.dataset.mode === 'draw'; ui.transport(); arr.draw(); this.mount(); }));
     pane.querySelectorAll('[data-lane]').forEach(b => (b.onclick = () => { this.lane = b.dataset.lane; this.mount(); }));
     pane.querySelector('#rGrid').onchange = e => { this.grid = +e.target.value; this.draw_(); };
     pane.querySelector('#rSnap').onclick = () => { this.snap = !this.snap; this.mount(); };
@@ -105,7 +105,7 @@ const roll = {
     };
     let drag = null;
     cv.onpointerdown = e => {
-      cv.focus(); const g = this.geo(), rc = cv.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top;
+      cv.focus(); V.trackFocus = false; const g = this.geo(), rc = cv.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top;
       // our own double-click: a pointerdown's click count is always 0 in Chromium, so time the two presses ourselves
       const tNow = performance.now(), L0 = this._lastDown, dbl = !!(L0 && tNow - L0.t < 420 && Math.abs(x - L0.x) < 6 && Math.abs(y - L0.y) < 6); this._lastDown = dbl ? null : { t: tNow, x, y };
       if (y < g.rulerH) { this.scrubbing = true; return; }
@@ -332,6 +332,7 @@ function rollKey(e) {
   if ((e.key === 'Delete' || e.key === 'Backspace') && ns.length) { pushUndo(); c.notes = c.notes.filter(n => !roll.sel.has(n)); roll.sel.clear(); roll.draw_(); return true; }
   if (mod && e.key.toLowerCase() === 'a') { roll.sel = new Set(c.notes); roll.draw_(); return true; }
   if (mod && e.key.toLowerCase() === 'c' && ns.length) { const s0 = Math.min(...ns.map(n => n.s)); roll.clipboard = { notes: ns.map(n => ({ ...n, s: n.s - s0 })), span: Math.max(...ns.map(n => n.s + n.l)) - s0 }; toast(ns.length + ' notes copied'); return true; }
+  if (mod && e.key.toLowerCase() === 'x' && ns.length) { const s0 = Math.min(...ns.map(n => n.s)); roll.clipboard = { notes: ns.map(n => ({ ...n, s: n.s - s0 })), span: Math.max(...ns.map(n => n.s + n.l)) - s0 }; pushUndo('Cut notes'); c.notes = c.notes.filter(n => !roll.sel.has(n)); roll.sel.clear(); roll.draw_(); toast(ns.length + ' notes cut'); return true; }
   if (mod && e.key.toLowerCase() === 'v' && roll.clipboard) { pushUndo(); const at = ns.length ? Math.max(...ns.map(n => n.s + n.l)) : 0; const add = roll.clipboard.notes.map(n => ({ ...n, s: n.s + at })).filter(n => n.s < c.bars * 16); c.notes.push(...add); roll.sel = new Set(add); roll.draw_(); return true; }
   if (mod && e.key.toLowerCase() === 'd' && ns.length) { pushUndo(); const s0 = Math.min(...ns.map(n => n.s)), span = Math.ceil((Math.max(...ns.map(n => n.s + n.l)) - s0) / roll.grid) * roll.grid; const add = ns.map(n => ({ ...n, s: n.s + span })).filter(n => n.s < c.bars * 16); c.notes.push(...add); roll.sel = new Set(add); roll.draw_(); return true; }
   if (e.key.startsWith('Arrow') && ns.length && !mod) {
@@ -357,7 +358,7 @@ function rollKey(e) {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (typeof KB !== 'undefined' && KB.on && (KEYMAP[k] != null || 'zxcv'.includes(k))) return false;   // the computer MIDI keyboard plays these letters
   if (KEYS[k]) { transform(KEYS[k]); roll.draw_(); return true; }
-  if (k === 'b') { roll.draw = !roll.draw; roll.mount(); $('#roll').focus(); toast(roll.draw ? 'Draw mode' : 'Select mode'); return true; }
+  if (k === 'b' && !e.shiftKey) { if (!e.repeat) setDraw(!roll.draw); return true; }
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.shiftKey && ns.length) return true;
   return false;
 }
