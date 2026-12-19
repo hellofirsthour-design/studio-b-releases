@@ -81,6 +81,11 @@ async function neStop() {
 }
 async function neWantInput() { if (NE.wantIn || GP.inId === 'none') return; NE.wantIn = true; if (NE.on) { showBusy('Opening the audio input…'); try { await neRestart(); } finally { showBusy(null); } } }
 async function neRestart() { if (NE.on) { await NATIVE.engine.close(); NE.on = false; } return neStart(); }
+// Profiling counters from the engine (see Prof in native/src/addon.cpp): where native blocks spend their time.
+function neProf(clear) {
+  if (!NE.on || !NE.worker) return Promise.resolve(null); const id = Math.random();
+  return new Promise(res => { const h = e => { if (e.data && e.data.type === 'prof' && e.data.id === id) { NE.worker.removeEventListener('message', h); res(e.data.prof); } }; NE.worker.addEventListener('message', h); NE.worker.postMessage({ type: 'prof', id, clear }); setTimeout(() => res(null), 2000); });
+}
 function neStatus() { return NE.on ? NATIVE.engine.status() : Promise.resolve(null); }
 // song position for tempo-synced plug-ins
 function neTransport() {

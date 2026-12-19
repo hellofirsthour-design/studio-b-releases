@@ -1,8 +1,8 @@
 {
- "version": "0.2.79",
+ "version": "0.2.80",
  "shell": 4,
- "date": "2026-12-19T21:28:38.521Z",
- "notes": "Native audio-thread priority off unless SB_NATIVE_RT=1: it starved Chromium's audio thread on the test machine; notes: profiling findings",
+ "date": "2026-12-19T22:55:06.011Z",
+ "notes": "Native drums (Phase 3): drum kits play in the native engine",
  "files": [
   {
    "path": "css/base.css",
@@ -51,8 +51,8 @@
   },
   {
    "path": "js/cards.js",
-   "size": 41594,
-   "sha256": "5cb79daee11e2a1aebaba2887fd0b048a831a733af38fb3bf4b447ed8b01b799"
+   "size": 41648,
+   "sha256": "0088703456b5fc46c063a5ed45a87ae6f3b94a43c4da3408d10b8c8a03a34b29"
   },
   {
    "path": "js/chordreader.js",
@@ -176,8 +176,8 @@
   },
   {
    "path": "js/nativetrack.js",
-   "size": 19693,
-   "sha256": "7fbbf1a7a69f76619c9900d21bf24403a6526ec47d81d2fe06cf9902a8b6ec29"
+   "size": 21182,
+   "sha256": "b15eb5b36427fd8e7eeb9ef74a9ed268050da28fda24595c3ac224bfe8fe2972"
   },
   {
    "path": "js/packs-data.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "09d6d4bc22932aabf7e627424af007f89e8418924e35e61868b41f3e2963d323"
+   "sha256": "d94c4661f9665f72432e74080fc3d88151f36393f96594407d2465b06159cb8b"
   }
  ]
 }

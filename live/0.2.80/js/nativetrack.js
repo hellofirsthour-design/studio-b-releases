@@ -59,7 +59,12 @@ function ntAbsorbable(devices) {
 const ntAvailable = () => !!(NE.on && NE.L && NE.L.nativeTracks && PITCH_OK);
 // Only the project's own tracks (not the sound browser's preview), and only while a slot is free: a track that can't
 // get one plays in the browser instead of going silent.
-const ntWanted = t => GP.nativeTracks === true && t.inst && t.inst.type === 'synth' && ntAvailable() && S.tracks.includes(t) && !!(neSlotOf(ntId(t)) || NE.free.length);
+// The instruments that run natively: the Synth, and (layout 5) Drums whose pads are all synthesized (a pad with a
+// sample of its own keeps the kit in the browser until samples can go to the engine).
+const ntInstOk = t => !!t.inst && (t.inst.type === 'synth' || (t.inst.type === 'drums' && NE.L.nativeTracks >= 5 && (t.inst.pads || []).every(p => !p.sampleId)));
+const ntWanted = t => GP.nativeTracks === true && ntAvailable() && ntInstOk(t) && S.tracks.includes(t) && !!(neSlotOf(ntId(t)) || NE.free.length);
+// A change that decides where the instrument runs (a sample put on a drum pad): rebuild the track when it moved.
+function ntInstRefresh(t) { const r = RT.get(t.id); if (!r || !r.inst || !!(r.inst instanceof NativeSynth) === ntWanted(t)) return; removeBus(t); buildBus(t, 'track'); routeOut(t); rewire(t); applyMix(t); connectInputs(); }
 const ntId = t => 'nt:' + t.id;
 
 // What a native slot with a device chain shares, whether it's a Synth track or an insert: it takes over the leading
@@ -82,7 +87,7 @@ class NTDevHost {
         if (gr && gr.get) Object.defineProperty(r, 'reductionDb', { configurable: true, get() { const o = this._ntOwner; return o ? o.gr(this.d) : gr.get.call(this); } });
       }
     });
-    const stereo = run.some(d => NT_WIDE.has(d.type)); if (stereo !== this.stereo) { this.stereo = stereo; this.wireOut(); }
+    const stereo = !!this.kit || run.some(d => NT_WIDE.has(d.type)); if (stereo !== this.stereo) { this.stereo = stereo; this.wireOut(); }
     // a Prism EQ's spectrum display listens to the track's native output instead of its own (now silent) nodes
     this.ans.forEach(a => { try { this.out.disconnect(a); } catch (e) { } }); this.ans = run.filter(d => d.type === 'eq').map(d => devRT(d).an).filter(Boolean); this.ans.forEach(a => this.out.connect(a));
     this.sendDevs(); return ids;
@@ -112,7 +117,7 @@ class NTDevHost {
 
 class NativeSynth extends NTDevHost {
   constructor(t) {
-    super(t); this.held = new Map(); this._last = {};
+    super(t); this.held = new Map(); this._last = {}; this.kit = t.inst.type === 'drums'; this.stereo = this.kit;   // a kit is stereo (each pad has a pan)
     // once the slot is up, the track's current instrument sends everything (the track may have been rebuilt meanwhile)
     const ready = () => { const cur = (RT.get(t.id) || {}).inst, o = cur instanceof NativeSynth && cur.t === t && !cur.dead ? cur : this; if (o.dead) return; o._last = {}; o._dl = {}; o._dk = []; o.rate(); o.update(); o.sendDevs(); };
     const id = ntId(t), s = neSlotOf(id) || neLoad(id, { format: 'native', uid: 'synth', name: 'Synth' }, null, ready);
@@ -130,15 +135,21 @@ class NativeSynth extends NTDevHost {
   // and line up with every other track without delaying them. Notes played live can't go early: they sound lag blocks late.
   fr(time) { return Math.max(Math.round(time * ctx.sampleRate) - NE.lag * 128, Math.round(ctx.currentTime * ctx.sampleRate)); }
   update() {   // settings go over in raw units, only the ones that changed
-    if (this.slot == null || this.dead) return; const p = this.t.inst;
+    if (this.slot == null || this.dead) return; const p = this.t.inst, send = (k, i, v) => { if (this._last[k] !== v) { this._last[k] = v; NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: i, value: v }); } };
+    send('inst', 1003, this.kit ? 1 : 0);
+    if (this.kit) {   // pad k at 3000 + k*8: kind, tune, decay, level, pan
+      const pads = p.pads || []; send('npads', 1004, pads.length);
+      pads.forEach((d, k) => [Math.max(0, DRUM_KINDS.indexOf(d.kind)), +d.tune || 0, d.decay == null ? 1 : +d.decay, d.level == null ? 0.85 : +d.level, +d.pan || 0].forEach((v, f) => send('p' + k + ':' + f, 3000 + k * 8 + f, v)));
+      return;
+    }
     NT_SYNTH.forEach((k, i) => { const v = ntValue(k, p[k] ?? SYNTH_DEFAULT[k]); if (this._last[k] !== v) { this._last[k] = v; NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: i, value: v }); } });
   }
   noteOn(note, time, vel, dur, rv) {
-    if (this.slot == null) return null; const f = this.fr(time);
+    if (this.slot == null) return null; if (this.kit) this.update(); const f = this.fr(time);   // pads are edited in place: send what changed
     neEvent(this.slot, f, 0x90, note, clamp(Math.round(vel * 127), 1, 127));
     if (dur != null) neEvent(this.slot, f + Math.max(1, Math.round(dur * ctx.sampleRate)), 0x80, note, rv == null ? 64 : clamp(Math.round(rv * 127), 0, 127));
     else this.held.set(note, (this.held.get(note) || 0) + 1);
-    if (!isOffline()) flashPadAt(this.t.id, -1, time);
+    if (!isOffline()) flashPadAt(this.t.id, this.kit ? note : -1, time);
     return { note };
   }
   noteOff(v, time, rv) { if (this.slot == null || !v) return; neEvent(this.slot, this.fr(time), 0x80, v.note, rv == null ? 64 : clamp(Math.round(rv * 127), 0, 127)); const n = (this.held.get(v.note) || 1) - 1; if (n > 0) this.held.set(v.note, n); else this.held.delete(v.note); }
