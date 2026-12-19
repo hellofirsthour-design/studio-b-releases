@@ -84,10 +84,10 @@ class StripDev extends Base {
     [this.input, this.hp, this.lo, this.hi, this.comp, this.bus, this.outG, this.output].reduce((a, b) => (a.connect(b), b));
     this.dA = c.createDelay(0.05); this.dB = c.createDelay(0.05); this.dA.delayTime.value = 0.011; this.dB.delayTime.value = 0.017; this.pA = c.createStereoPanner(); this.pA.pan.value = -1; this.pB = c.createStereoPanner(); this.pB.pan.value = 1; this.dblG = c.createGain(); this.dblG.gain.value = 0;
     this.lfo = c.createOscillator(); this.lfo.frequency.value = 0.4; this.lfoG = c.createGain(); this.lfoG.gain.value = 0.0012; this.lfo.connect(this.lfoG); this.lfoG.connect(this.dA.delayTime); this.lfo.start();
-    this.comp.connect(this.dA); this.comp.connect(this.dB); this.dA.connect(this.pA); this.dB.connect(this.pB); this.pA.connect(this.dblG); this.pB.connect(this.dblG); this.dblG.connect(this.bus);
+    this.dA.connect(this.pA); this.dB.connect(this.pB); this.pA.connect(this.dblG); this.pB.connect(this.dblG); this.dblG.connect(this.bus);
     this.echo = c.createDelay(2); this.echoFb = c.createGain(); this.echoLp = biquad('lowpass', 4000); this.echoHp = biquad('highpass', 250); this.echoG = c.createGain(); this.echoG.gain.value = 0;
-    this.comp.connect(this.echoHp); this.echoHp.connect(this.echo); this.echo.connect(this.echoLp); this.echoLp.connect(this.echoFb); this.echoFb.connect(this.echo); this.echoLp.connect(this.echoG); this.echoG.connect(this.bus);
-    this.verb = c.createConvolver(); this.verbG = c.createGain(); this.verbG.gain.value = 0; this.verbHp = biquad('highpass', 300); this.comp.connect(this.verbHp); this.verbHp.connect(this.verb); this.verb.connect(this.verbG); this.verbG.connect(this.bus);
+    this.echoHp.connect(this.echo); this.echo.connect(this.echoLp); this.echoLp.connect(this.echoFb); this.echoFb.connect(this.echo); this.echoLp.connect(this.echoG); this.echoG.connect(this.bus);
+    this.verb = c.createConvolver(); this.verbG = c.createGain(); this.verbG.gain.value = 0; this.verbHp = biquad('highpass', 300); this.verbHp.connect(this.verb); this.verb.connect(this.verbG); this.verbG.connect(this.bus);
     this.set();
   }
   set() {
@@ -96,6 +96,7 @@ class StripDev extends Base {
     if (this.comp.port) this.comp.port.postMessage({ model: v.comp, input: p.compress * 10, thr: -14 - p.compress * 16, ratio: 2 + p.compress * 4, att: v.comp === 'fet' ? 1 : 8, rel: 120, knee: 6, color: 0.4 + p.compress * 0.3, hpf: 80, out: p.compress * 4, mix: 1 });
     if (this._vk !== p.type) { this._vk = p.type; this.verb.buffer = hallIR(this.verb.context, v.verb, 0.6); }
     sm(this.verbG.gain, p.reverb * 0.7); sm(this.echo.delayTime, typeof v.slap === 'string' ? divSec(v.slap) : v.slap); sm(this.echoFb.gain, typeof v.slap === 'string' ? 0.3 : 0.1); sm(this.echoG.gain, p.delay * 0.6);
+    this.link('dA', this.comp, this.dA, p.double > 0); this.link('dB', this.comp, this.dB, p.double > 0); this.link('echo', this.comp, this.echoHp, p.delay > 0); this.link('verb', this.comp, this.verbHp, p.reverb > 0);
     sm(this.dblG.gain, p.double * 0.5); sm(this.outG.gain, dbToGain(p.out));
   }
   onTempo() { this.set(); }

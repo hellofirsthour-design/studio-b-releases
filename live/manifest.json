@@ -1,8 +1,8 @@
 {
- "version": "0.2.67",
+ "version": "0.2.68",
  "shell": 4,
- "date": "2026-12-18T23:41:15.592Z",
- "notes": "Phase 0: native DSP proof (Synth, EQ, Comp, Scorch, threaded mixer), benchmark and sound match",
+ "date": "2026-12-19T17:12:00.207Z",
+ "notes": "Native tracks (beta): Synth tracks run in the native engine on every core",
  "files": [
   {
    "path": "css/base.css",
@@ -36,8 +36,8 @@
   },
   {
    "path": "index.html",
-   "size": 24491,
-   "sha256": "67e037fddae2eef1ff20c149e7a8a5b4a40a800e54c019a8788636f090f64ce2"
+   "size": 24533,
+   "sha256": "801799832d8a1872e61f863cfa1a2689730dd6eada3bdecd544a41633c831513"
   },
   {
    "path": "js/arrange.js",
@@ -66,8 +66,8 @@
   },
   {
    "path": "js/core.js",
-   "size": 22270,
-   "sha256": "7ea1e3cebb3fdcfd6803808fabfe3e7aaaecb4dc464afe72f7ab3cdfe3120261"
+   "size": 22712,
+   "sha256": "98b014b76a0220a4fba52e5bd3391543d9c9994d040e09816a99da0b6b41aef2"
   },
   {
    "path": "js/devices.js",
@@ -121,8 +121,8 @@
   },
   {
    "path": "js/instruments.js",
-   "size": 15168,
-   "sha256": "48fe92d018e4ef0273f19f616e1edaa45eff5667ca0b54939873fc4cbac97139"
+   "size": 15247,
+   "sha256": "4bb1fb3372eac9f46a4f303a4516637fb27e736e42ff3c67e3fc69066932c425"
   },
   {
    "path": "js/instruments2.js",
@@ -171,8 +171,13 @@
   },
   {
    "path": "js/native.js",
-   "size": 16656,
-   "sha256": "c0c66ceb11d25f403f0e5f3d9b8f0cfea4a147a818e982c380dea2470f043046"
+   "size": 16887,
+   "sha256": "d390daf36434bf7e4a53b0c6f5b52c572850ccd0ce5d58de2bb79cb080e89800"
+  },
+  {
+   "path": "js/nativetrack.js",
+   "size": 4770,
+   "sha256": "4e6c555ba8a951a08cf92e8ab16f92130e8a83f3c0091dce73f33de2c3c6432a"
   },
   {
    "path": "js/packs-data.js",
@@ -186,13 +191,13 @@
   },
   {
    "path": "js/plugins.js",
-   "size": 8636,
-   "sha256": "4d13f162565944c0782d5057b5ca7d2cf2abd58f4ec141e3ad3fb67326baf33e"
+   "size": 8716,
+   "sha256": "8c18f958d92103e3c12cd630edf7fdbc31dc510c3fa986d71d589902dc3e69a9"
   },
   {
    "path": "js/prefs.js",
-   "size": 30479,
-   "sha256": "781df92e608b8500c09459e5ff02f084343d13a1c38a106670d52a4dd8cb9aa1"
+   "size": 30915,
+   "sha256": "1cd4ccfdcc5f1ec442d6a63b1e6a678f0b4b94dea3c1f6d5a860640b46797acc"
   },
   {
    "path": "js/racks.js",
@@ -257,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "9fff6b374493764886d7e3ea62645e61f09ae658272abb634f878fc5aeacd3ef"
+   "sha256": "e6bbb3022c771b7a24f0777c46dbdd458576529985eca628bccc31430fecd61d"
   }
  ]
 }

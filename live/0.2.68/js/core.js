@@ -92,6 +92,16 @@ function noiseBuffer() {
 /* Pitch worklet: YIN pitch detection + dual-tap delay-line shifter.
    Modes: correct (snap to key/scale at retune speed), shift (fixed interval). */
 const PITCH_WORKLET = `
+// An effect whose input has been silent for longer than its tail outputs silence without doing the work. Built-in Web Audio
+// nodes already skip silence; audio worklets run every block unless they do this themselves.
+function idle(p, ins, outs, tail) {
+  const i = ins[0]; let s = true;
+  if (i) for (let c = 0; c < i.length && s; c++) { const d = i[c]; for (let k = 0; k < d.length; k++) { const v = d[k]; if (v > 1e-7 || v < -1e-7) { s = false; break; } } }
+  if (!s) { p._q = 0; return false; }
+  p._q = (p._q || 0) + 128; if (p._q < tail * sampleRate) return false;
+  if (!p._slept) { p._slept = true; try { p.port.postMessage({ gr: 0 }); } catch (e) { } }
+  const o = outs[0]; if (o) for (let c = 0; c < o.length; c++) o[c].fill(0); return true;
+}
 class GWPitch extends AudioWorkletProcessor {
   constructor(){
     super();
@@ -129,7 +139,7 @@ class GWPitch extends AudioWorkletProcessor {
     }
     this.target=this.corr*shift;
   }
-  process(inputs, outputs){
+  process(inputs, outputs){ if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp=inputs[0], out=outputs[0]; if(!out||!out[0]) return true;
     const n=out[0].length, c0=inp&&inp[0], c1=inp&&(inp[1]||inp[0]);
     const sp=Math.max(0.0005,(this.mode==='robot'?0.5:this.speed)/1000), coef=1-Math.exp(-1/(sp*sampleRate));
@@ -194,7 +204,7 @@ registerProcessor('gw-loud', GWLoud);
 // Dynamics: gate, or a compressor whose detector can listen to a second (sidechain) input.
 class GWDyn extends AudioWorkletProcessor {
   constructor(){ super(); Object.assign(this,{mode:'gate',thr:-40,ratio:4,att:1,rel:100,hold:10,floor:-60,makeup:0,knee:6,flip:false,sc:false,env:0,g:1,holdN:0,rep:0,gr:0}); this.port.onmessage=e=>Object.assign(this,e.data); }
-  process(inputs, outputs){
+  process(inputs, outputs){ if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp=inputs[0], sc=inputs[1], out=outputs[0]; if(!out||!out[0]) return true;
     const n=out[0].length, L=inp&&inp[0], R=inp&&(inp[1]||inp[0]), dL=this.sc&&sc&&sc[0]?sc[0]:L, dR=this.sc&&sc&&sc[0]?(sc[1]||sc[0]):R;
     const aC=Math.exp(-1/(Math.max(0.05,this.att)*sampleRate/1000)), rC=Math.exp(-1/(Math.max(1,this.rel)*sampleRate/1000)), holdS=this.hold*sampleRate/1000, fl=Math.pow(10,this.floor/20), mk=Math.pow(10,this.makeup/20);
@@ -217,7 +227,7 @@ class GWBurn extends AudioWorkletProcessor { constructor(){ super(); this.n=0; t
 registerProcessor('gw-burn', GWBurn);
 // Bit depth and sample-rate reduction (Patina's Digital module).
 class GWCrush extends AudioWorkletProcessor { constructor(){ super(); this.bits=32; this.rate=0; this.ph=0; this.h=[0,0]; this.port.onmessage=e=>Object.assign(this,e.data); }
-  process(inputs, outputs){ const inp=inputs[0], out=outputs[0]; if(!out||!out[0]) return true; const n=out[0].length, step=this.rate>0?this.rate/sampleRate:1, q=this.bits<24?Math.pow(2,this.bits-1):0;
+  process(inputs, outputs){ if (idle(this, inputs, outputs, 2)) return true; this._slept = false; const inp=inputs[0], out=outputs[0]; if(!out||!out[0]) return true; const n=out[0].length, step=this.rate>0?this.rate/sampleRate:1, q=this.bits<24?Math.pow(2,this.bits-1):0;
     for(let i=0;i<n;i++){ this.ph+=step; const take=this.ph>=1; if(take) this.ph-=Math.floor(this.ph);
       for(let ch=0;ch<out.length;ch++){ const src=inp&&(inp[ch]||inp[0]); const x=src?src[i]:0; if(take||step>=1) this.h[ch]=q?Math.round(x*q)/q:x; out[ch][i]=this.h[ch]; } }
     return true; } }
@@ -253,9 +263,12 @@ class GWPlug extends AudioWorkletProcessor {  // one plug-in slot: send each blo
     this.ev = this.b + q.slotHeader; this.evCap = q.evCap; this.bev = q.blockEv; this.pend = [];
     this.req = this.ev + 4 * q.evCap; this.res = this.req + this.nb * this.bw; this.lag = q.lag; this.offline = q.offline; this.seq = 0;
     this.qL = []; this.qR = []; this.qS = []; this.dl = new Float32Array(2 * 128 * (this.lag + 1)); this.dp = 0;
-    this.port.onmessage = e => { if (e.data === 'reset') { this.seq = 0; this.qS.length = this.qL.length = this.qR.length = 0; } };
+    // 'stop' when its device or instrument is disposed: a worklet that returns true keeps running even when disconnected,
+    // and a stale one on the same slot would take the new one's blocks
+    this.port.onmessage = e => { if (e.data === 'reset') { this.seq = 0; this.qS.length = this.qL.length = this.qR.length = 0; } else if (e.data === 'stop') this.dead = true; };
   }
   process(inputs, outputs) {
+    if (this.dead) return false;
     const I = this.I, F = this.F, b = this.b, out = outputs[0], inp = inputs[0] || [], L = inp[0], R = inp[1] || inp[0];
     if (!Atomics.load(I, b + 4)) {   // not loaded yet: pass the audio through, delayed like a loaded plug-in so timing stays put
       const n = this.dl.length / 2, o = this.dp * 128;
@@ -270,7 +283,9 @@ class GWPlug extends AudioWorkletProcessor {  // one plug-in slot: send each blo
       for (let i = 0; i < 128; i++) { F[at + 4 + i] = L ? L[i] : 0; F[at + 132 + i] = R ? R[i] : 0; }
       // MIDI: take everything the page queued, keep it sorted, and pack the events that fall in this block
       let ew = Atomics.load(I, b + 8) >>> 0, er = Atomics.load(I, b + 9) >>> 0;
-      while (er !== ew) { const e = this.ev + (er & (this.evCap - 1)) * 4; const f = (I[e] >>> 0) + (I[e + 1] >>> 0) * 4294967296, m = I[e + 2]; let k = this.pend.length; while (k && this.pend[k - 1][0] > f) k--; this.pend.splice(k, 0, [f, m]); er = (er + 1) >>> 0; }
+      while (er !== ew) { const e = this.ev + (er & (this.evCap - 1)) * 4; const f = (I[e] >>> 0) + (I[e + 1] >>> 0) * 4294967296, m = I[e + 2];
+        if ((m & 0xf0) === 0xb0 && ((m >> 8) & 127) === 123) this.pend = this.pend.filter(x => x[0] < f);   // all notes off also cancels notes queued after it
+        let k = this.pend.length; while (k && this.pend[k - 1][0] > f) k--; this.pend.splice(k, 0, [f, m]); er = (er + 1) >>> 0; }
       Atomics.store(I, b + 9, er | 0);
       let n = 0; const end = fr + 128, eo = at + 260;
       while (this.pend.length && this.pend[0][0] < end && n < this.bev) { const [f, m] = this.pend.shift(); I[eo + 1 + 2 * n] = Math.max(0, Math.min(127, f - fr)); I[eo + 2 + 2 * n] = m; n++; }

@@ -14,7 +14,7 @@ class PlugDev2 extends Base {
     this.input.connect(this.node); this.node.connect(this.output); this._last = {};
   }
   set() { if (this.slot == null || isOffline()) return; const p = this.d.p; for (const k in p) if (k.startsWith('pp') && this._last[k] !== p[k]) { this._last[k] = p[k]; neParam(this.slot, +k.slice(2), p[k]); } }
-  dispose() { super.dispose(); if (this.node) try { this.node.disconnect(); } catch (e) { } }
+  dispose() { super.dispose(); if (this.node) { this.node.port.postMessage('stop'); try { this.node.disconnect(); } catch (e) { } } }
 }
 DEVICES.plugin.cls = PlugDev2;
 function plugAdopt(p, info) { p.name = info.name || p.name; p.vendor = info.vendor; p.params = (info.params || []).map(q => ({ index: q.index, name: q.name, auto: q.auto, def: q.def })); p.latency = info.latency; p.hasEditor = info.hasEditor; if (!p.shown) p.shown = p.params.filter(q => q.auto).slice(0, 8).map(q => q.index); }
@@ -37,7 +37,7 @@ class PlugInst {
   noteOff(v, time) { if (this.slot == null || !v) return; neEvent(this.slot, this.fr(time), 0x80, v.note, 64); this.held.delete(v.note); }
   allOff(time) { if (this.slot == null) return; const f = this.fr(time); this.held.forEach(n => neEvent(this.slot, f, 0x80, n, 0)); this.held.clear(); neEvent(this.slot, f, 0xb0, 123, 0); neEvent(this.slot, f, 0xb0, 120, 0); }
   update() { }
-  dispose() { if (this.node) try { this.node.disconnect(); } catch (e) { } }
+  dispose() { if (this.node) { this.node.port.postMessage('stop'); try { this.node.disconnect(); } catch (e) { } } }
 }
 INST2_CLS.plugin = PlugInst; INST_NAMES.plugin = 'Plug-in';
 

@@ -15,7 +15,7 @@ function run(k, st, x) { const y = k.b0 * x + st[0]; st[0] = k.b1 * x - k.a1 * y
 // Character compressor: FET, Opto, Vari-Mu and VCA behaviour in one design.
 class GWChar extends AudioWorkletProcessor {
   constructor() { super(); Object.assign(this, { model: 'fet', input: 0, thr: -18, ratio: 4, att: 5, rel: 120, knee: 6, out: 0, mix: 1, color: 0.5, hpf: 0, sc: false, env: 0, gr: 0, charge: 0, rep: 0, maxGr: 0, s1: [0, 0], s2: [0, 0], dc: [0, 0, 0, 0] }); this.port.onmessage = e => { Object.assign(this, e.data); this.hk = this.hpf > 20 ? biq('hp', this.hpf) : null; }; }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp = inputs[0], sc = inputs[1], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, L = inp && inp[0], R = inp && (inp[1] || inp[0]), ig = gdb(this.input), og = gdb(this.out), m = this.model;
     const rms = m === 'opto' || m === 'vari', aC = coef(m === 'opto' ? 10 : this.att), detC = coef(rms ? 8 : 0.05), col = this.color;
@@ -52,7 +52,7 @@ class GWBands extends AudioWorkletProcessor {
     this.port.onmessage = e => { const d = e.data; if (d.b) d.b.forEach((x, i) => Object.assign(this.b[i], x)); delete d.b; Object.assign(this, d); this.mk(); };
   }
   mk() { this.k = { lp1: biq('lp', this.f1), hp1: biq('hp', this.f1), lp2: biq('lp', this.f2), hp2: biq('hp', this.f2) }; }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, C = out.length, ig = gdb(this.input), og = gdb(this.out), K = this.k, nb = this.bands === 1 ? 1 : 3, bb = this.b;
     const aC = bb.map(b => coef(b.att)), rC = bb.map(b => coef(b.rel));
@@ -90,7 +90,7 @@ class GWMax extends AudioWorkletProcessor {
     const N = this.la + 1; this.buf = [new Float32Array(N), new Float32Array(N)]; this.req = new Float32Array(N); this.box = new Float32Array(N); this.w = 0; this.boxSum = N; this.box.fill(1); this.req.fill(1);
     this.port.onmessage = e => Object.assign(this, e.data);
   }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, N = this.la + 1, ig = gdb(-this.thr), ceil = gdb(this.ceil), C = out.length;
     for (let i = 0; i < n; i++) {
@@ -114,7 +114,7 @@ registerProcessor('gw-max', GWMax);
 // Level rider: moves the gain slowly toward a target loudness, within a range, and leaves quiet gaps alone.
 class GWRide extends AudioWorkletProcessor {
   constructor() { super(); Object.assign(this, { target: -18, range: 9, speed: 300, floor: -50, ms: 0, gdb: 0, rep: 0 }); this.port.onmessage = e => Object.assign(this, e.data); }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, mC = coef(this.speed * 0.5), gC = coef(this.speed);
     for (let i = 0; i < n; i++) {
@@ -132,7 +132,7 @@ registerProcessor('gw-ride', GWRide);
 // De-esser (split band or wideband) and breath control share one processor.
 class GWVox extends AudioWorkletProcessor {
   constructor() { super(); Object.assign(this, { mode: 'deess', freq: 6000, thr: -30, range: 10, split: true, listen: false, bthr: -38, bred: 12, env: 0, g: 1, hpS: [[0, 0], [0, 0]], dS: [0, 0], ms: 0, zc: 0, prev: 0, rep: 0, maxR: 0 }); this.port.onmessage = e => { Object.assign(this, e.data); this.k = biq('hp', this.freq); }; this.k = biq('hp', this.freq); }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, C = out.length, aC = coef(1), rC = coef(this.mode === 'deess' ? 60 : 120), mC = coef(15);
     for (let i = 0; i < n; i++) {
@@ -159,7 +159,7 @@ registerProcessor('gw-vox', GWVox);
 // Drum enhancer, first stage: transient shaping (punch / sustain) and heat (four saturation styles).
 class GWPunch extends AudioWorkletProcessor {
   constructor() { super(); Object.assign(this, { punch: 0, sustain: 0, heat: 0, style: 'warm', ef: 0, es: 0, dc: [0, 0], rep: 0, maxG: 0 }); this.port.onmessage = e => Object.assign(this, e.data); }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, C = out.length, fa = coef(0.5), fr = coef(25), sa = coef(12), sr = coef(150), drive = gdb(this.heat * 24), st = this.style, comp = 1 / Math.sqrt(drive);
     for (let i = 0; i < n; i++) {
@@ -187,7 +187,7 @@ registerProcessor('gw-punch', GWPunch);
 // Drum enhancer, last stage: clipper (soft or hard) and stereo width above 200 Hz.
 class GWClip extends AudioWorkletProcessor {
   constructor() { super(); Object.assign(this, { clip: 0, hard: false, width: 1, out: 0, mix: 1, s: [[0, 0], [0, 0]], rep: 0, hits: 0 }); this.k = biq('hp', 200); this.port.onmessage = e => Object.assign(this, e.data); }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 2)) return true; this._slept = false;
     const inp = inputs[0], dry = inputs[1], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, C = out.length, cg = gdb(this.clip), og = gdb(this.out);
     for (let i = 0; i < n; i++) {
@@ -207,7 +207,7 @@ registerProcessor('gw-clip', GWClip);
 class GWShift extends AudioWorkletProcessor {
   constructor() { super(); this.semis = 12; this.N = 1 << 14; this.buf = [new Float32Array(this.N), new Float32Array(this.N)]; this.w = 0; this.ph = 0; this.W = Math.round(sampleRate * 0.05); this.port.onmessage = e => Object.assign(this, e.data); }
   tap(b, d) { const p = this.w - d, i = Math.floor(p), f = p - i, m = this.N - 1; return b[i & m] * (1 - f) + b[(i + 1) & m] * f; }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 6)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, r = Math.pow(2, this.semis / 12), step = (r - 1) / this.W, m = this.N - 1;
     for (let i = 0; i < n; i++) {
@@ -228,7 +228,7 @@ class GWGrain extends AudioWorkletProcessor {
     this.N = 1 << 18; this.buf = null; this.w = 0; this.acc = 0; this.g = []; this.last = [0, 0];
     this.port.onmessage = e => Object.assign(this, e.data);
   }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 12)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     if (!this.buf) this.buf = [new Float32Array(this.N), new Float32Array(this.N)];
     const n = out[0].length, m = this.N - 1, sr = sampleRate, norm = 1 / Math.sqrt(Math.max(1, this.density * this.size));
@@ -258,7 +258,7 @@ registerProcessor('gw-grain', GWGrain);
 // Sub-octave: flips the sign of the (low-passed) input on every other upward zero crossing, which halves its frequency; the input's own envelope keeps it musical.
 class GWSub extends AudioWorkletProcessor {
   constructor() { super(); this.f = 120; this.st = [[0, 0], [0, 0]]; this.prev = 0; this.flip = 1; this.cnt = 0; this.env = 0; this.k = biq('lp', this.f); this.port.onmessage = e => { Object.assign(this, e.data); this.k = biq('lp', this.f); }; }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 5)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     const n = out[0].length, eC = coef(8);
     for (let i = 0; i < n; i++) {
@@ -279,7 +279,7 @@ registerProcessor('gw-sub', GWSub);
 class GWHalf extends AudioWorkletProcessor {
   constructor() { super(); Object.assign(this, { win: 8, mode: 'tape', mix: 1, on: false, t0: 0, p0: 0, bpm: 120 }); this.N = 1 << 20; this.buf = null; /* allocated on first use */ this.frame = 0; this.port.onmessage = e => Object.assign(this, e.data); }
   read(c, p) { const i = Math.floor(p), f = p - i, m = this.N - 1, b = this.buf[c]; return b[i & m] * (1 - f) + b[(i + 1) & m] * f; }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 12)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     if (!this.on && !this.buf) { const src = inputs[0]; for (let c = 0; c < out.length; c++) out[c].set(src && (src[c] || src[0]) ? (src[c] || src[0]) : new Float32Array(out[c].length)); return true; }
     if (!this.buf) this.buf = [new Float32Array(this.N), new Float32Array(this.N)];
@@ -318,7 +318,7 @@ class GWGlitch extends AudioWorkletProcessor {
     return acts[Math.floor(this.hash(slotIdx * 13 + 5) * acts.length)];
   }
   read(c, p) { const i = Math.floor(p), f = p - i, m = this.N - 1, b = this.buf[c]; return b[i & m] * (1 - f) + b[(i + 1) & m] * f; }
-  process(inputs, outputs) {
+  process(inputs, outputs) { if (idle(this, inputs, outputs, 12)) return true; this._slept = false;
     const inp = inputs[0], out = outputs[0]; if (!out || !out[0]) return true;
     if (!this.on && !this.buf) { for (let c = 0; c < out.length; c++) { const s = inp && (inp[c] || inp[0]); if (s) out[c].set(s); } return true; }
     if (!this.buf) this.buf = [new Float32Array(this.N), new Float32Array(this.N)];
