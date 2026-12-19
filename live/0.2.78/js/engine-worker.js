@@ -10,6 +10,7 @@ onmessage = e => {
     else if (m.type === 'tr') E.setTransport(m.bpm, m.ppq, m.frame, m.playing, m.num, m.den);
     else if (m.type === 'reset') E.bridgeReset(m.slot);
     else if (m.type === 'status') postMessage({ type: 'status', id: m.id, status: E.status() });
+    else if (m.type === 'prof') postMessage({ type: 'prof', id: m.id, prof: E.prof ? E.prof(!!m.clear) : null });
     else if (m.type === 'detach') E.detach();
   } catch (err) { postMessage({ type: 'error', message: err.message }); }
 };

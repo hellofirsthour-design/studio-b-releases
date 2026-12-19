@@ -1,8 +1,8 @@
 {
- "version": "0.2.77",
+ "version": "0.2.78",
  "shell": 4,
- "date": "2026-12-19T21:25:52.549Z",
- "notes": "Native engine profiling: per-slot block time and queue wait, worker load, round-trip histogram; stress-test PROF=1 prints them",
+ "date": "2026-12-19T21:27:39.273Z",
+ "notes": "Native engine: workers and the bridge pump run at audio-thread priority (Mac time-constraint, Windows time-critical, Linux FIFO where allowed)",
  "files": [
   {
    "path": "css/base.css",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "b9bac5db58af09847a86cf37b7feca0a83cb9d29111c5e313a16cd2e7ae798f1"
+   "sha256": "5c2e40b19ea57d81631c0a8c9addc9df66888405060ca54c4eefde6853175e93"
   }
  ]
 }
