@@ -49,7 +49,7 @@ const PREF_PANES = {
       const L = latMs(), dec = S.prefs.latencyMs != null ? S.prefs.latencyMs : 0, lab = (x, f) => esc(x.label || f);
       const sr = GP.sr || LIVE_CTX.sampleRate, buf = GP.buffer || 0;
       return psec('Audio device') + (NE.avail && NE.avail.ok ? prow('Audio engine', psel('pfEng', [['native', 'Native (recommended)'], ['web', 'Built-in (browser audio)']], 'web')) : '') +
-        prow('Driver type', psel('pfDrv', [['sys', plat]], 'sys'), 'Studio B uses your system audio') +
+    prow('Driver type', psel('pfDrv', [['sys', plat]], 'sys'), 'Studio B uses your system audio') +
         prow('Audio input device', psel('pfIn', [['default', 'System default'], ['none', 'No device'], ...ins.map(x => [x.deviceId, lab(x, 'Input (allow access to see names)')])], GP.inId || 'default') + (ins.length && !ins[0].label ? '<button class="btn ghostb tiny" id="pfAllow">Allow</button>' : '')) +
         prow('Audio output device', psel('pfOut', [['default', 'System default'], ...outs.map(x => [x.deviceId, lab(x, 'Output')])], GP.outId || 'default')) +
         prow('Channel configuration', psel('pfInCh', [['st', 'Input: stereo (1/2)'], ['l', 'Input: mono, left (1)'], ['r', 'Input: mono, right (2)']], GP.inCh || 'st') + psel('pfOutCh', [['st', 'Output: stereo'], ['mono', 'Output: mono']], GP.outMono ? 'mono' : 'st')) +
@@ -240,6 +240,7 @@ async function nativeAudioHtml() {
   const pairs = n => { const o = []; for (let c = 1; c <= n; c += 2) o.push(['ext:' + c, `${c}/${Math.min(c + 1, n)}`]); return o; };
   return psec('Audio device') +
     prow('Audio engine', psel('pfEng', [['native', 'Native (recommended)'], ['web', 'Built-in (browser audio)']], 'native'), 'Native runs plug-ins, uses every channel of your interface and sets the buffer size') +
+    (NE.L && NE.L.nativeTracks ? prow('Native tracks (beta)', ptog('pfNt', GP.nativeTracks === true), 'Runs Synth tracks inside the native engine, spread across every core, so far more of them play at once') : '') +
     prow('Driver type', psel('pfDrv', backends.map(b => [b.id, b.name]), cur)) +
     prow('Audio input device', psel('pfIn', [['', 'System default'], ['none', 'No device'], ...ins.map(x => [x.name, `${x.name} (${x.channels} in)`])], GP.inId === 'none' ? 'none' : (GP.inName || ''))) +
     prow('Audio output device', psel('pfOut', [['', 'System default'], ...outs.map(x => [x.name, `${x.name} (${x.channels} out)`])], GP.outName || '')) +
@@ -265,6 +266,7 @@ async function nativeAudioHtml() {
 function nativeAudioBind() {
   const reopen = async () => { showBusy('Opening the audio device…'); try { await neRestart(); } finally { showBusy(null); } showPrefs(); };
   $('#pfEng').onchange = async e => { GP.engine = e.target.value; saveGP(); if (GP.engine === 'web') { await neStop(); toast('Using the built-in engine. Plug-ins are paused.'); } showPrefs(); };
+  tog('pfNt', () => GP.nativeTracks === true, v => { GP.nativeTracks = v; saveGP(); rebuildAll(); neSyncProject(); toast(v ? 'Synth tracks now run in the native engine' : 'Synth tracks run in the browser engine again'); });
   $('#pfDrv').onchange = e => { GP.driver = e.target.value; GP.outName = ''; GP.inName = ''; saveGP(); reopen(); };
   $('#pfIn').onchange = e => { if (e.target.value === 'none') GP.inId = 'none'; else { GP.inId = null; GP.inName = e.target.value; NE.wantIn = true; } saveGP(); reopen(); };
   $('#pfOut').onchange = e => { GP.outName = e.target.value; saveGP(); reopen(); };
