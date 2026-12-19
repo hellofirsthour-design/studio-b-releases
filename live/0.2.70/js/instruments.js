@@ -160,4 +160,4 @@ class Sampler {
   noteOff(v, time) { if (v && this.t.inst.oneShot === 'gate') this.stopV(v, time); }
   allOff(time) { this.voices.forEach(v => this.stopV(v, time)); }
 }
-function makeInstrument(t) { const k = t.inst.type; if (typeof INST2_CLS !== 'undefined' && INST2_CLS[k]) return new INST2_CLS[k](t); return k === 'drums' ? new DrumKit(t) : k === 'synth' ? new Synth(t) : new Sampler(t); }
+function makeInstrument(t) { const k = t.inst.type; if (typeof ntWanted !== 'undefined' && ntWanted(t)) return new NativeSynth(t); if (typeof INST2_CLS !== 'undefined' && INST2_CLS[k]) return new INST2_CLS[k](t); return k === 'drums' ? new DrumKit(t) : k === 'synth' ? new Synth(t) : new Sampler(t); }

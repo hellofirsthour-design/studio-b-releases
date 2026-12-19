@@ -1,8 +1,8 @@
 {
- "version": "0.2.69",
+ "version": "0.2.70",
  "shell": 4,
- "date": "2026-12-19T17:40:27.247Z",
- "notes": "Native tracks run their Prism EQ, Glue Comp and Scorch in the native engine",
+ "date": "2026-12-19T18:38:34.786Z",
+ "notes": "Native tracks beta hardening: export and rebuild fixes, health readout, workflow test",
  "files": [
   {
    "path": "css/base.css",
@@ -66,8 +66,8 @@
   },
   {
    "path": "js/core.js",
-   "size": 22712,
-   "sha256": "98b014b76a0220a4fba52e5bd3391543d9c9994d040e09816a99da0b6b41aef2"
+   "size": 23510,
+   "sha256": "3b21e935d4d2f86875c4e81d0e89df701a670e5c4408f9070346ddbf5a781e9e"
   },
   {
    "path": "js/devices.js",
@@ -176,8 +176,8 @@
   },
   {
    "path": "js/nativetrack.js",
-   "size": 10569,
-   "sha256": "6c62dfe03d2f43b7cbc0653505a48904f6dccefb1b5d1818a6e3f9240e363f61"
+   "size": 12750,
+   "sha256": "e09b73ffd0841a507a1e11b9914c93b46861851c1c22c4071095c763f3e39077"
   },
   {
    "path": "js/packs-data.js",
@@ -196,8 +196,8 @@
   },
   {
    "path": "js/prefs.js",
-   "size": 30915,
-   "sha256": "1cd4ccfdcc5f1ec442d6a63b1e6a678f0b4b94dea3c1f6d5a860640b46797acc"
+   "size": 30949,
+   "sha256": "c34ad94511f9b4e07a951e4caf3bfe5ee70af02fc75b30d64852c12d8d0f7180"
   },
   {
    "path": "js/racks.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "5bc2ed0696bc5787d69d257cbcbbe2fa07fef1b56a6d49d957e840043006dbdc"
+   "sha256": "14ac2eaa2f9e1d96c93d0ff6c76a11408c1e498406b48c0668c2af5227fca075"
   }
  ]
 }

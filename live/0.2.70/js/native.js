@@ -41,7 +41,7 @@ async function neInit() {
   if (!IS_DESKTOP || !NATIVE.engine) return false;
   try { NE.avail = await NATIVE.engine.available(); } catch (e) { return false; }
   if (!NE.avail.ok) { console.warn('native engine unavailable:', NE.avail.error); return false; }
-  NE.L = NE.avail.layout; NE.lag = GP.plugLag || 3;
+  NE.L = NE.avail.layout; NE.lag = GP.plugLag || 3; NE.free = [...Array(NE.L.slots || 64).keys()];
   try { NE.catalog = await NATIVE.engine.plugins(); } catch (e) { }
   NATIVE.engine.onScan(p => showBusy(`Scanning plug-ins… ${p.done} of ${p.total}: ${p.name}`));
   if (GP.engine === 'web') return false;
@@ -56,7 +56,7 @@ async function neStart() {
   if (!r.ok) { NE.error = r.error; toast('Native audio: ' + r.error.replace(/\.?$/, '.') + ' Using the built-in engine for now.', 6000); return false; }
   NE.dev = { ...r, backend }; NE.error = null;
   if (!NE.sab) {
-    NE.sab = new SharedArrayBuffer(NE.L.bytes); NE.I = new Int32Array(NE.sab);
+    NE.sab = new SharedArrayBuffer(NE.L.bytes); NE.I = new Int32Array(NE.sab); NE.F = new Float32Array(NE.sab);
     NE.worker = new Worker('js/engine-worker.js');
     const ok = await new Promise(res => { NE.worker.onmessage = e => { if (e.data.type === 'attached') res(e.data.ok); else if (e.data.type === 'error') console.warn('engine worker:', e.data.message); }; NE.worker.postMessage({ type: 'attach', shm: r.shm, sab: NE.sab, addon: NE.avail.addon }); setTimeout(() => res(false), 5000); });
     if (!ok) { toast('The native engine could not connect. Using the built-in engine.'); NATIVE.engine.close(); NE.sab = null; return false; }
@@ -94,7 +94,7 @@ const neSlotOf = id => NE.slots.get(id);
 function neAlloc(id) { let s = NE.slots.get(id); if (!s) { const slot = NE.free.shift(); if (slot == null) return null; s = { id, slot, info: null, ready: false, loading: null }; NE.slots.set(id, s); } return s; }
 // Load a plug-in for a device (or a track's instrument). ref: { format, uid, path, name }. state: base64 or null.
 function neLoad(id, ref, state, onReady) {
-  const s = neAlloc(id); if (!s) { toast('Studio B can run up to 64 plug-ins at once'); return null; }
+  const s = neAlloc(id); if (!s) { toast(`Studio B can run up to ${NE.L.slots || 64} plug-ins and native tracks at once`); return null; }
   if (s.loading && s.refKey === ref.format + ref.uid) return s;
   s.refKey = ref.format + ref.uid; s.ready = false; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0);
   s.loading = NATIVE.engine.load(s.slot, ref, state || null, LIVE_CTX.sampleRate).then(r => {
@@ -121,9 +121,9 @@ function neProjectPlugins() {
   allBuses().forEach(b => { walk(b.devices); if (b.inst && b.inst.type === 'plugin' && b.inst.ref) out.push({ id: 'inst:' + b.id, holder: b.inst, ref: b.inst.ref }); });
   return out;
 }
-function neSyncProject() { if (!NE.on) return; const want = neProjectPlugins(), ids = new Set(want.map(x => x.id)); [...NE.slots.keys()].forEach(id => { if (!ids.has(id)) neFree(id); }); want.forEach(x => { const s = NE.slots.get(x.id); if (!s) neLoad(x.id, x.ref, x.holder.state, () => { rebuildAll(); ui.detail(); }); }); }
+function neSyncProject() { if (!NE.on) return; const want = neProjectPlugins(), ids = new Set(want.map(x => x.id)); [...NE.slots.keys()].forEach(id => { if (!ids.has(id) && !id.startsWith('nt:')) neFree(id); }); ntSyncSlots(); want.forEach(x => { const s = NE.slots.get(x.id); if (!s) neLoad(x.id, x.ref, x.holder.state, () => { rebuildAll(); ui.detail(); }); }); }
 async function neRenderBegin() { if (!NE.on) return; for (const s of NE.slots.values()) { const b = neSlotBase(s.slot); Atomics.store(NE.I, b + 9, Atomics.load(NE.I, b + 8)); NE.worker.postMessage({ type: 'reset', slot: s.slot }); await NATIVE.engine.reset(s.slot); } }
-async function neRenderEnd() { return neRenderBegin(); }
+async function neRenderEnd() { await neRenderBegin(); RT.forEach(r => { if (r.inst && r.inst.native) r.inst.rate(); }); }   // native tracks go back to the live rate
 
 /* ---------- the catalog of scanned plug-ins ---------- */
 const nePlugins = () => [...(NE.catalog.vst3 || []), ...(NE.catalog.au || [])];
