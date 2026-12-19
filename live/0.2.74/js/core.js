@@ -261,15 +261,21 @@ class GWPlug extends AudioWorkletProcessor {  // one plug-in slot: send each blo
   constructor(o) {
     super(); const q = o.processorOptions; this.I = new Int32Array(q.sab); this.F = new Float32Array(q.sab); this.b = q.slotBase; this.nb = q.slotBlocks; this.bw = q.blockWords;
     this.ev = this.b + q.slotHeader; this.evCap = q.evCap; this.bev = q.blockEv; this.pend = [];
-    this.req = this.ev + 4 * q.evCap; this.res = this.req + this.nb * this.bw; this.lag = q.lag; this.offline = q.offline; this.seq = 0;
+    this.req = this.ev + 4 * q.evCap; this.res = this.req + this.nb * this.bw; this.lag = q.lag; this.offline = q.offline; this.restart();
     this.qL = []; this.qR = []; this.qS = []; this.dl = new Float32Array(2 * 128 * (this.lag + 1)); this.dp = 0;
     // 'stop' when its device or instrument is disposed: a worklet that returns true keeps running even when disconnected,
     // and a stale one on the same slot would take the new one's blocks
-    this.port.onmessage = e => { if (e.data === 'reset') { this.seq = 0; this.qS.length = this.qL.length = this.qR.length = 0; } else if (e.data === 'stop') this.dead = true; };
+    this.port.onmessage = e => { if (e.data === 'reset') { this.restart(); this.qS.length = this.qL.length = this.qR.length = 0; } else if (e.data === 'stop') this.dead = true; else if (e.data === 'who') /* diagnostics: what this node is doing */ this.port.postMessage({ slotBase: this.b, offline: this.offline, seq: this.seq, seq0: this.seq0, gaps: this.gaps | 0, dead: !!this.dead, ch: this.ch }); };
   }
+  // Another node's results can still be in the pipe when this one takes over the slot (a rebuild while playing, an
+  // export starting or ending). A node only takes results numbered in the range it issued itself, and the ranges never
+  // meet: live nodes count from the context's clock (later nodes start past earlier ones), exports from 2^30.
+  // The first lag blocks are the pipe filling, not gaps.
+  restart() { this.seq = this.seq0 = (this.offline ? 1 << 30 : 0) + Math.floor(currentFrame / 128); }
   process(inputs, outputs) {
     if (this.dead) return false;
     const I = this.I, F = this.F, b = this.b, out = outputs[0], inp = inputs[0] || [], L = inp[0], R = inp[1] || inp[0];
+    this.ch = inp.length * 10 + out.length;   // input and output channels, for 'who'
     if (!Atomics.load(I, b + 4)) {   // not loaded yet: pass the audio through, delayed like a loaded plug-in so timing stays put
       const n = this.dl.length / 2, o = this.dp * 128;
       for (let i = 0; i < 128; i++) { const j = (o + i) % n, jl = j, jr = n + j; const yl = this.dl[jl], yr = this.dl[jr]; this.dl[jl] = L ? L[i] : 0; this.dl[jr] = R ? R[i] : 0; out[0][i] = yl; if (out[1]) out[1][i] = yr; }
@@ -294,12 +300,14 @@ class GWPlug extends AudioWorkletProcessor {  // one plug-in slot: send each blo
     }
     const want = this.seq - this.lag; this.seq++;
     const pull = () => { let rw = Atomics.load(I, b + 2) >>> 0, rr = Atomics.load(I, b + 3) >>> 0;
-      while (rr !== rw) { const at = this.res + (rr & (this.nb - 1)) * this.bw; const s = I[at + 3]; if (s >= want) { this.qS.push(s); this.qL.push(F.slice(at + 4, at + 132)); this.qR.push(F.slice(at + 132, at + 260)); } rr = (rr + 1) >>> 0; Atomics.store(I, b + 3, rr | 0); rw = Atomics.load(I, b + 2) >>> 0; } };
+      while (rr !== rw) { const at = this.res + (rr & (this.nb - 1)) * this.bw; const s = I[at + 3]; if (s >= want && s < this.seq) { this.qS.push(s); this.qL.push(F.slice(at + 4, at + 132)); this.qR.push(F.slice(at + 132, at + 260)); } rr = (rr + 1) >>> 0; Atomics.store(I, b + 3, rr | 0); rw = Atomics.load(I, b + 2) >>> 0; } };
     pull();
-    if (this.offline && want >= 0) { let n = 0; while (!this.qS.some(s => s >= want) && n++ < 3e7) pull(); }
+    // an export waits for each block, but never for long: a slot that stops answering costs one wait of 1.5 s, then the
+    // render runs on (its blocks count as gaps, and the page re-renders that track in the browser)
+    if (this.offline && want >= this.seq0 && !this.stalled) { const t0 = Date.now(); let n = 0; while (!this.qS.some(s => s >= want)) { pull(); if ((++n & 1023) === 0 && Date.now() - t0 > 1500) { this.stalled = true; break; } } }
     while (this.qS.length && this.qS[0] < want) { this.qS.shift(); this.qL.shift(); this.qR.shift(); }
-    if (want >= 0 && this.qS.length && this.qS[0] === want) { out[0].set(this.qL.shift()); const rr = this.qR.shift(); if (out[1]) out[1].set(rr); this.qS.shift(); }
-    else { for (const o of out) o.fill(0); if (want >= 0) Atomics.add(I, b + 7, 1); }
+    if (want >= this.seq0 && this.qS.length && this.qS[0] === want) { out[0].set(this.qL.shift()); const rr = this.qR.shift(); if (out[1]) out[1].set(rr); this.qS.shift(); }
+    else { for (const o of out) o.fill(0); if (want >= this.seq0) { Atomics.add(I, b + 7, 1); this.gaps = (this.gaps | 0) + 1; } }
     return true;
   }
 }

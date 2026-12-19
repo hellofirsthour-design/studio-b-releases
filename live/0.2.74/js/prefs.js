@@ -255,7 +255,7 @@ async function nativeAudioHtml() {
     prow('Output latency', `<b class="pfval">${(d.outLatency || 0).toFixed(1)} ms</b>`) +
     prow('Driver error compensation', `<input id="pfDec" type="number" step="0.1" min="-200" max="500" value="${dec}"><span class="pfunit">ms</span>`, 'Shifts recordings so they line up with what you heard') +
     prow('Overall latency', `<b class="pfval" id="pfOver">${((d.inLatency || 0) + (d.outLatency || 0) + plug + dec).toFixed(1)} ms</b>`, `Includes ${plug.toFixed(1)} ms of plug-in buffer`) +
-    prow('Status', `<span class="pfnote" id="pfStat">${NE.on ? `${esc(d.outputName || '')} · ${d.outputs} out / ${d.inputs} in · CPU ${Math.round((st && st.cpu || 0) * 100)}% · dropouts ${st ? st.underruns : 0}` : esc(NE.error || 'Not running')}</span>`) +
+    prow('Status', `<span class="pfnote" id="pfStat">${NE.on ? `${esc(d.outputName || '')} · ${d.outputs} out / ${d.inputs} in · CPU ${Math.round((st && st.cpu || 0) * 100)}% · dropouts ${st ? st.underruns : 0}${ntStatusText()}` : esc(NE.error || 'Not running')}</span>`) +
     (d.sampleRate && d.sampleRate !== LIVE_CTX.sampleRate ? `<div class="pfwarn">Studio B's mixer runs at ${LIVE_CTX.sampleRate} Hz and converts to ${d.sampleRate} Hz. Restart to run both at the same rate. <button class="btn prim tiny" id="pfRestart">Restart now</button></div>` : '') +
     psec('Test') +
     prow('Test tone', ptog('pfTone', !!PREFS_TONE.osc)) +
@@ -281,7 +281,7 @@ function nativeAudioBind() {
   $('#pfToneVol').oninput = e => { GP.toneDb = +e.target.value; $('#pfToneVolV').textContent = GP.toneDb + ' dB'; saveGP(); if (PREFS_TONE.g) PREFS_TONE.g.gain.setTargetAtTime(dbToGain(GP.toneDb), LIVE_CTX.currentTime, 0.02); };
   $('#pfToneHz').oninput = e => { GP.toneHz = +e.target.value; $('#pfToneHzV').textContent = GP.toneHz + ' Hz'; saveGP(); if (PREFS_TONE.osc) PREFS_TONE.osc.frequency.setTargetAtTime(GP.toneHz, LIVE_CTX.currentTime, 0.02); };
   $('#pfCpu').oninput = e => { GP.cpuSim = +e.target.value; $('#pfCpuV').textContent = GP.cpuSim + '%'; cpuSimulator(GP.cpuSim); };
-  clearInterval(nativeAudioBind._t); nativeAudioBind._t = setInterval(async () => { const el = $('#pfStat'); if (!el || $('#prefs').hidden) return clearInterval(nativeAudioBind._t); const st = await neStatus(); if (st && NE.dev) el.textContent = `${NE.dev.outputName} · ${NE.dev.outputs} out / ${NE.dev.inputs} in · CPU ${Math.round(st.cpu * 100)}% · dropouts ${st.underruns}`; }, 1000);
+  clearInterval(nativeAudioBind._t); nativeAudioBind._t = setInterval(async () => { const el = $('#pfStat'); if (!el || $('#prefs').hidden) return clearInterval(nativeAudioBind._t); const st = await neStatus(); if (st && NE.dev) el.textContent = `${NE.dev.outputName} · ${NE.dev.outputs} out / ${NE.dev.inputs} in · CPU ${Math.round(st.cpu * 100)}% · dropouts ${st.underruns}${ntStatusText()}`; }, 1000);
 }
 
 /* Updates that did not start are listed in <app data>/Studio B/live/bad.json and skipped from then on.

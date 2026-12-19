@@ -1,8 +1,8 @@
 {
- "version": "0.2.73",
+ "version": "0.2.74",
  "shell": 4,
- "date": "2026-12-19T19:51:58.615Z",
- "notes": "CI: publish installers without workflow artifacts; Windows native engine links again",
+ "date": "2026-12-19T19:59:48.695Z",
+ "notes": "Test notes: Phase 2 status, export safety net, capacity finding",
  "files": [
   {
    "path": "css/base.css",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "68799b8486e0fe412fccbbd1805aadaeadd89a01931e8666701a937ca68a8379"
+   "sha256": "0fb8f9550e1ebef5ed5b5d075fc53808c6335a95f10024c1c53f1959782bda97"
   }
  ]
 }
