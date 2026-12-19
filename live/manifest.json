@@ -1,8 +1,8 @@
 {
- "version": "0.2.75",
+ "version": "0.2.76",
  "shell": 4,
- "date": "2026-12-19T21:14:25.446Z",
- "notes": "Native effects: Ensemble, Echo Pair, Driftline, Sweep, Phase Flange and Auto Pan run in the native engine",
+ "date": "2026-12-19T21:22:04.571Z",
+ "notes": "Tests: use Ceiling as the browser-only device now that chorus runs natively; notes: capacity result after Phase 4",
  "files": [
   {
    "path": "css/base.css",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "f22ee29eb8d67139f007b1ea96c909464106297371435ea5dc0d9cada0a993ae"
+   "sha256": "72405f20f19b3acb9e5c8a7a34eebd48f64261cdfd3b5b1a53db7aca693e73d9"
   }
  ]
 }
