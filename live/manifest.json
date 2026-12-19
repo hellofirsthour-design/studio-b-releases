@@ -1,8 +1,8 @@
 {
- "version": "0.2.76",
+ "version": "0.2.77",
  "shell": 4,
- "date": "2026-12-19T21:22:04.571Z",
- "notes": "Tests: use Ceiling as the browser-only device now that chorus runs natively; notes: capacity result after Phase 4",
+ "date": "2026-12-19T21:25:52.549Z",
+ "notes": "Native engine profiling: per-slot block time and queue wait, worker load, round-trip histogram; stress-test PROF=1 prints them",
  "files": [
   {
    "path": "css/base.css",
@@ -91,8 +91,8 @@
   },
   {
    "path": "js/engine-worker.js",
-   "size": 854,
-   "sha256": "45ac12d0a1e31e1a2d70db18279fb79095a0e7efa62027726a16af8d7b457958"
+   "size": 968,
+   "sha256": "01e78587670d3173c3deeb14e1bb5f48c2f16a30b88915d03dec502a69ceffd6"
   },
   {
    "path": "js/engine.js",
@@ -171,8 +171,8 @@
   },
   {
    "path": "js/native.js",
-   "size": 16968,
-   "sha256": "5a4de3edc9b7689d54f3e21829ccd66af58ce8506856738264d6d437bdde9d02"
+   "size": 17499,
+   "sha256": "cabe7ce163aa464425875131a6bc3850574e02419b6e76343c63a2e18c2bd066"
   },
   {
    "path": "js/nativetrack.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "72405f20f19b3acb9e5c8a7a34eebd48f64261cdfd3b5b1a53db7aca693e73d9"
+   "sha256": "b9bac5db58af09847a86cf37b7feca0a83cb9d29111c5e313a16cd2e7ae798f1"
   }
  ]
 }
