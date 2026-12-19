@@ -64,7 +64,19 @@ function encodeWav(buf, bits = 24, normalize = false) {
 
 /* ---------- offline render (faster than real time) ---------- */
 // Offline render of the song (or one bus with `only`) between two positions. `prefader` leaves out that track's fader, pan and sends.
-async function renderRange(from, to, { sr = 48000, tail = 2, onProgress, only = null, prefader = false } = {}) {
+// An export with native tracks must have no holes: their slots count every block they couldn't deliver. If one did (a
+// native track stopped answering), the render runs again with native tracks in the browser, so the file is always right.
+async function renderRange(from, to, o = {}) {
+  const buf = await renderRangeOnce(from, to, o), g = T.renderGaps || { n: 0, gaps: 0 };
+  if (!g.n || g.gaps <= g.n || GP.nativeTracks !== true) return buf;   // one per slot: a live node can count one as the export takes over
+  console.warn('A native track missed blocks during the render; rendering again with native tracks in the browser');
+  GP.nativeTracks = false; rebuildAll();
+  try { const b2 = await renderRangeOnce(from, to, o); toast('A native track stopped responding during the render, so it was rendered in the browser instead. The file is complete.', 7000); return b2; }
+  finally { GP.nativeTracks = true; rebuildAll(); applyAllMix(); if (typeof neSyncProject === 'function') neSyncProject(); }
+}
+const ntRenderSlots = () => (NE.on && NE.I ? [...NE.slots.entries()].filter(([id]) => id.startsWith('nt:') || id.startsWith('nx:')).map(([, s]) => neSlotBase(s.slot) + 7) : []);
+const ntRenderGaps = () => ntRenderSlots().reduce((a, w) => a + (Atomics.load(NE.I, w) >>> 0), 0);
+async function renderRangeOnce(from, to, { sr = 48000, tail = 2, onProgress, only = null, prefader = false } = {}) {
   if (T.busy) throw new Error('Another render is running');
   if (T.playing) stop(); if (T.recording) finishRecording(); T.busy = true; document.body.classList.add('busy');
   const secs = durSec(from, to - from) + tail;
@@ -74,6 +86,7 @@ async function renderRange(from, to, { sr = 48000, tail = 2, onProgress, only = 
   await Promise.all(jobs);
   const off = new OfflineAudioContext(2, Math.max(1, Math.ceil(secs * sr)), sr);
   if (NE.on) { await neRenderBegin(); NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 1)); }   // live plug-in nodes pause; the render's nodes use the slots
+  T.renderGaps = null; const g0 = NE.on ? ntRenderGaps() : 0;
   const live = ctx; setCtx(off); await loadWorklets(off);
   const saved = { anchorTime: T.anchorTime, anchorPos: T.anchorPos }, loopWas = S.loop.on;
   try {
@@ -89,7 +102,7 @@ async function renderRange(from, to, { sr = 48000, tail = 2, onProgress, only = 
     return await off.startRendering();
   } finally {
     S.loop.on = loopWas; T.render = null; T.playing = false; T.srcs = []; setCtx(live); Object.assign(T, saved);
-    if (NE.on) { NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 0)); await neRenderEnd(); }
+    if (NE.on) { T.renderGaps = { n: ntRenderSlots().length, gaps: ntRenderGaps() - g0 }; NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 0)); await neRenderEnd(); }
     buildMaster(); rebuildAll(); applyAllMix(); releaseOffline(off); T.busy = false; document.body.classList.remove('busy');
   }
 }

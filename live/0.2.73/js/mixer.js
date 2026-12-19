@@ -118,8 +118,8 @@ const mixer = {
     dbIn.onkeydown = e => e.stopPropagation();
     el.addEventListener('click', async e => {
       const a = e.target.closest('[data-act],[data-mon],[data-dev],[data-pk],[data-slot],[data-inst],[data-pre]');
-      if (!a && (e.ctrlKey || e.metaKey || e.shiftKey)) { const s2 = new Set(V.selTracks); s2.has(b.id) ? s2.delete(b.id) : s2.add(b.id); V.selTracks = s2; $$('.mxs').forEach(x => x.classList.toggle('sel', s2.has(x.dataset.id))); return; }
-      if (!a) { V.selTracks = new Set([b.id]); $$('.mxs').forEach(x => x.classList.toggle('sel', x === el)); ui.detail(); return; }
+      if (!a && (e.ctrlKey || e.metaKey || e.shiftKey)) { V.trackFocus = true; const s2 = new Set(V.selTracks); s2.has(b.id) ? s2.delete(b.id) : s2.add(b.id); V.selTracks = s2; $$('.mxs').forEach(x => x.classList.toggle('sel', s2.has(x.dataset.id))); return; }
+      if (!a) { V.trackFocus = true; V.selTracks = new Set([b.id]); $$('.mxs').forEach(x => x.classList.toggle('sel', x === el)); ui.detail(); return; }
       if (a.dataset.inst) { V.selTracks = new Set([b.id]); setDetailShown(true); V.detail = 'devices'; ui.detail(); this.render(); return; }
       if (a.dataset.slot != null) { const i = +a.dataset.slot, d = b.devices[i];
         if (!d) return popMenu(e, FX_FOLDERS.map(([f, ks]) => ({ label: f + '  ›', run: () => popMenu(e, ks.filter(k => DEVICES[k]).map(k => ({ label: DEVICES[k].name, run: () => { pushUndo('Add device'); b.devices.push(newDevice(k)); rewire(b); markDirty(); this.render(); if (V.selTracks.has(b.id)) ui.detail(); } }))) })));

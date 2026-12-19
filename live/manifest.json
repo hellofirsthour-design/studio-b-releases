@@ -1,8 +1,8 @@
 {
- "version": "0.2.72",
+ "version": "0.2.73",
  "shell": 4,
- "date": "2026-12-19T19:49:00.733Z",
- "notes": "Native inserts: audio and drum tracks run their Prism EQ, Glue Comp and Scorch natively",
+ "date": "2026-12-19T19:51:58.615Z",
+ "notes": "CI: publish installers without workflow artifacts; Windows native engine links again",
  "files": [
   {
    "path": "css/base.css",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "6bea53b9b1a61c96044b6432e6e7554d43969c8c691a4a45320bb4d2e318397f"
+   "sha256": "68799b8486e0fe412fccbbd1805aadaeadd89a01931e8666701a937ca68a8379"
   }
  ]
 }
