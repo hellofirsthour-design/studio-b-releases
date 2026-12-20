@@ -45,12 +45,13 @@ const songEnd = () => Math.max(64, ...S.tracks.flatMap(t => t.clips.map(c => c.s
 
 /* ---------- audio graph ---------- */
 function buildMaster() {
-  [M.out, M.click, M.cue, M.loud].forEach(n => { if (n) try { n.disconnect(); } catch (e) { } });
-  M.in = ctx.createGain(); M.out = ctx.createGain(); M.an = ctx.createAnalyser(); M.an.fftSize = isOffline() ? 32 : 4096; M.direct = ctx.createDelay(2); M.direct.connect(M.in);
-  M.rec = !isOffline() && ctx.createMediaStreamDestination ? ctx.createMediaStreamDestination() : null;
-  M.out.connect(liveOut('main')); M.out.connect(M.an); if (M.rec) M.out.connect(M.rec);
-  M.split = ctx.createChannelSplitter(2); M.anL = ctx.createAnalyser(); M.anR = ctx.createAnalyser(); M.anL.fftSize = M.anR.fftSize = isOffline() ? 32 : 4096; M.out.connect(M.split); M.split.connect(M.anL, 0); M.split.connect(M.anR, 1);
-  if (!isOffline() && PITCH_OK) { try { M.loud = new AudioWorkletNode(ctx, 'gw-loud', { numberOfInputs: 1, numberOfOutputs: 0 }); M.out.connect(M.loud); M.loud.port.onmessage = e => (M.loudData = e.data); } catch (e) { M.loud = null; } }
+  [M.out, M.split, M.click, M.cue].forEach(n => { if (n) try { n.disconnect(); } catch (e) { } }); [M.an, M.anL, M.anR].forEach(freeAnalyser);
+  M.in = ctx.createGain(); M.out = ctx.createGain(); M.an = poolAnalyser(isOffline() ? 32 : 4096); M.direct = ctx.createDelay(2); M.direct.connect(M.in);
+  M.out.connect(liveOut('main')); M.out.connect(M.an);
+  M.split = ctx.createChannelSplitter(2); M.anL = poolAnalyser(isOffline() ? 32 : 4096); M.anR = poolAnalyser(isOffline() ? 32 : 4096); M.out.connect(M.split); M.split.connect(M.anL, 0); M.split.connect(M.anR, 1);
+  // one loudness meter for the session, reconnected on each rebuild: a new one each time kept every old one running
+  if (!isOffline() && PITCH_OK && !M.loud) { try { M.loud = new AudioWorkletNode(ctx, 'gw-loud', { numberOfInputs: 1, numberOfOutputs: 0 }); M.loud.port.onmessage = e => (M.loudData = e.data); } catch (e) { M.loud = null; } }
+  if (!isOffline() && M.loud) M.out.connect(M.loud);
   M.click = ctx.createGain(); M.click.gain.value = 0.35; if (!isOffline()) M.click.connect(GP.clickCue ? liveOut('cue') : liveOut('main'));
   M.cue = ctx.createGain(); M.cue.gain.value = 0.8; if (!isOffline()) M.cue.connect(liveOut('cue'));
 }
@@ -81,11 +82,13 @@ function routeOut(b) {
   const dest = b.out === 'none' ? null : ext ? (IO.native && !isOffline() ? extOutNode(b.out) : null) : g && RT.get(g.id) ? RT.get(g.id).in : isRet ? M.in : (M.direct || M.in);
   if (r.outDest === dest) return; if (r.outDest) try { r.mute.disconnect(r.outDest); } catch (e) { } if (dest) r.mute.connect(dest); r.outDest = dest;
 }
+// a bus's meters go back to the pool once nothing feeds them (r.mute feeds r.an and r.split)
+function freeBusMeters(r) { try { r.mute.disconnect(); r.split.disconnect(); } catch (e) { } [r.an, r.anL, r.anR].forEach(freeAnalyser); }
 function buildBus(b, kind) {
-  const r = { fader: ctx.createGain(), pan: ctx.createStereoPanner(), dly: ctx.createDelay(2), mute: ctx.createGain(), an: ctx.createAnalyser(), pre: ctx.createGain(), preMute: ctx.createGain(), kind };
-  r.an.fftSize = isOffline() ? 32 : 4096; r.pre.connect(r.fader); r.fader.connect(r.pan); r.pan.connect(r.dly); r.dly.connect(r.mute); r.mute.connect(r.an); r.pre.connect(r.preMute);
+  const r = { fader: ctx.createGain(), pan: ctx.createStereoPanner(), dly: ctx.createDelay(2), mute: ctx.createGain(), an: poolAnalyser(isOffline() ? 32 : 4096), pre: ctx.createGain(), preMute: ctx.createGain(), kind };
+  r.pre.connect(r.fader); r.fader.connect(r.pan); r.pan.connect(r.dly); r.dly.connect(r.mute); r.mute.connect(r.an); r.pre.connect(r.preMute);
   RT.set(b.id, r); routeOut(b);
-  r.split = ctx.createChannelSplitter(2); r.anL = ctx.createAnalyser(); r.anR = ctx.createAnalyser(); r.anL.fftSize = r.anR.fftSize = isOffline() ? 32 : 4096; r.mute.connect(r.split); r.split.connect(r.anL, 0); r.split.connect(r.anR, 1);
+  r.split = ctx.createChannelSplitter(2); r.anL = poolAnalyser(isOffline() ? 32 : 4096); r.anR = poolAnalyser(isOffline() ? 32 : 4096); r.mute.connect(r.split); r.split.connect(r.anL, 0); r.split.connect(r.anR, 1);
   if (kind === 'return' || b.kind === 'group') r.in = ctx.createGain();
   else if (b.kind === 'midi') { r.inst = makeInstrument(b); r.in = r.inst.out; }
   else { r.in = ctx.createGain(); r.mon = ctx.createGain(); r.mon.gain.value = 0; r.mon.connect(r.in); }
@@ -145,7 +148,7 @@ const gainToFader = g => Math.sqrt(Math.max(0, g) / 1.6);
 const faderDb = v => (v <= 0 ? '-inf' : gainToDb(faderGain(v)).toFixed(1));
 function rebuildAll() {
   stopSources(ctx.currentTime);
-  for (const r of RT.values()) { try { r.mute.disconnect(); r.in.disconnect(); } catch (e) { } if (r.inst) { r.inst.allOff(ctx.currentTime); if (r.inst.dispose) r.inst.dispose(); } if (r.nx) { r.nx.dispose(); r.nx = null; } }
+  for (const r of RT.values()) { try { r.mute.disconnect(); r.in.disconnect(); } catch (e) { } freeBusMeters(r); if (r.inst) { r.inst.allOff(ctx.currentTime); if (r.inst.dispose) r.inst.dispose(); } if (r.nx) { r.nx.dispose(); r.nx = null; } }
   RT.clear(); DEV_RT.forEach(d => d.dispose()); DEV_RT.clear();
   try { M.in.disconnect(); } catch (e) { }
   rewireMaster();
@@ -156,7 +159,7 @@ function rebuildAll() {
 }
 function removeBus(b) {
   const r = RT.get(b.id); if (!r) return; if (r.inst) { r.inst.allOff(ctx.currentTime); if (r.inst.dispose) r.inst.dispose(); } if (r.nx) { r.nx.dispose(); r.nx = null; }
-  try { r.mute.disconnect(); } catch (e) { } METER.delete(b.id);
+  try { r.mute.disconnect(); } catch (e) { } freeBusMeters(r); METER.delete(b.id);
   b.devices.forEach(d => { const x = DEV_RT.get(d.id); if (x) { x.dispose(); DEV_RT.delete(d.id); } });
   RT.delete(b.id);
 }

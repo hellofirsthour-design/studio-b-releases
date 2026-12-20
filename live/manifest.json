@@ -1,8 +1,8 @@
 {
- "version": "0.2.82",
+ "version": "0.2.83",
  "shell": 4,
- "date": "2026-12-20T02:25:21.956Z",
- "notes": "Native built-in instruments (Phase 3, part 2)",
+ "date": "2026-12-20T18:00:58.487Z",
+ "notes": "Fix render and graph-rebuild memory leaks",
  "files": [
   {
    "path": "css/base.css",
@@ -66,13 +66,13 @@
   },
   {
    "path": "js/core.js",
-   "size": 24230,
-   "sha256": "5d4c1946318d0df1eeb08dde6abb63b412074de220359b4e9ae3c345bab17dfb"
+   "size": 26428,
+   "sha256": "4df7df0cf021ad59ef22283b0114924416ec4bd35eda216b8c47f7d7688a83a9"
   },
   {
    "path": "js/devices.js",
-   "size": 33950,
-   "sha256": "ef64c7f160fe118c0cd4240221f808ece983f978b0ef50d19dfdc0767d45d260"
+   "size": 34122,
+   "sha256": "411f6c767a9e838b4bf5fd573b24d3ece0db42af1d0a760892edcf240f083fb4"
   },
   {
    "path": "js/dsp.js",
@@ -96,8 +96,8 @@
   },
   {
    "path": "js/engine.js",
-   "size": 63079,
-   "sha256": "77477e5860f3a5ce98ae82057e679f6288235d701806755bff8f41297dbc3b50"
+   "size": 63322,
+   "sha256": "67b47bd574782f758b25766e03835af3f2304f2a9938a083723f2ba9ad8ae0e3"
   },
   {
    "path": "js/features.js",
@@ -126,18 +126,18 @@
   },
   {
    "path": "js/instruments2.js",
-   "size": 23352,
-   "sha256": "6f06584b2aa16444c0b4d37f96d8cb084a3e91cf8cdd8ca84e0f956c2aab3072"
+   "size": 23342,
+   "sha256": "05e241608685f6af5611936c7df6e0e236cebfe321515423ae6adedbacc3eb0e"
   },
   {
    "path": "js/instruments3.js",
    "size": 17831,
-   "sha256": "addb9b57dd5b03cef56e000de2593be6c35fb6a006a50b2603f7042009b30c47"
+   "sha256": "6b424a9c585177d8c40c75afebabd86800b500de1e5d468115a3c889b3cb18a9"
   },
   {
    "path": "js/io.js",
-   "size": 47740,
-   "sha256": "cbc3ca90fd696f481610489c1bdfe50cf794fe8a865001dab6c8fcd23e228428"
+   "size": 47802,
+   "sha256": "38686da308296b82cae95753bfdbb605983fc0951fb9e936353b542cac25cd29"
   },
   {
    "path": "js/look.js",
@@ -166,8 +166,8 @@
   },
   {
    "path": "js/mods.js",
-   "size": 8306,
-   "sha256": "c84953eeda21ef4d5fff7457b61b04a0c3eb62265bf6940dbbc87b9b53b7dbed"
+   "size": 8280,
+   "sha256": "0ec0ac231972167ca34f41d0c3658a02aad625de9c261ebde843cdae90592aba"
   },
   {
    "path": "js/native.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "58d2de8874fe751d3e14c70d20a6e9128f83dd4101deb747480dffb68119c514"
+   "sha256": "761d3f3d7977256769d335c8a699db2fba28293a090e68d09ca1220a8b34123f"
   }
  ]
 }
