@@ -89,7 +89,9 @@ class PluckString extends PolyBase {
   relTime() { return 0.08; }
   noteOn(note, time, vel, dur, rv) {
     const p = this.t.inst, sr = ctx.sampleRate, f = mtof(note), N = Math.max(2, Math.round(sr / f)), len = Math.floor(sr * Math.min(8, p.decay * (note < 48 ? 1.3 : 1))), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
-    const line = new Float32Array(N); let lp = 0; for (let i = 0; i < N; i++) { const w = Math.random() * 2 - 1; lp = lp + (w - lp) * (0.15 + p.bright * 0.85); line[i] = lp * vel; }
+    const rr = this.rr || (this.rr = new Uint32Array(128)), cnt = rr[note & 127]++;   // seeded per pitch and repeat, as the native engine does: a bounce sounds the same every time
+    let x = (Math.imul(note + 1, 0x9E3779B1) ^ Math.imul(cnt + 1, 0x85EBCA77)) >>> 0 || 1; const rnd = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return Math.fround(x / 4294967296); };
+    const line = new Float32Array(N); let lp = 0; for (let i = 0; i < N; i++) { const w = rnd() * 2 - 1; lp = lp + (w - lp) * (0.15 + p.bright * 0.85); line[i] = lp * vel; }
     const pk = Math.max(1, Math.round(N * p.pick)); for (let i = N - 1; i >= pk; i--) line[i] -= line[i - pk]; // pick position comb
     const loss = Math.pow(0.001, 1 / (p.decay * f)), a = 0.5 - p.damp * 0.45; let idx = 0, prev = 0;
     for (let i = 0; i < len; i++) { const cur = line[idx], nx = line[(idx + 1) % N], y = loss * ((1 - a) * cur + a * nx); d[i] = cur; line[idx] = y * 0.5 + prev * 0.5 * (p.damp) + y * 0.5 * (1 - p.damp); prev = y; idx = (idx + 1) % N; }
@@ -155,6 +157,7 @@ class Organ extends PolyBase {
   }
   update() {
     super.update(); if (!this.lfo) return; const p = this.t.inst, rate = p.rotary === 'fast' ? 6.7 : p.rotary === 'slow' ? 0.8 : 0, depth = rate ? p.rotaryDepth : 0;
+    if (!this._rot) { this._rot = true; this.lfo.frequency.value = rate || 0.01; }   // starts at its speed (it used to glide down from 440 Hz for seconds); later changes glide
     this.lfo.frequency.setTargetAtTime(rate || 0.01, ctx.currentTime, p.rotary === 'fast' ? 0.6 : 1.2); this.lfoA.gain.value = depth * 0.22; this.rot.gain.value = 1 - depth * 0.22; this.lfoD.gain.value = depth * 0.0012;
     this.lp.frequency.value = p.tone; const k = 1 + p.drive * 12, c = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 255.5 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } this.ws.curve = c;
     const key = ORGAN_HARM.map((_, i) => p['d' + (i + 1)]).join(','); if (key !== this.wkey) { this.wkey = key; const n = 18, re = new Float32Array(n), im = new Float32Array(n); ORGAN_HARM.forEach((h, i) => (im[h] += (p['d' + (i + 1)] || 0) / 8)); this.wave = ctx.createPeriodicWave(re, im); }

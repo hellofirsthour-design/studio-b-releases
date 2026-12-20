@@ -1,8 +1,8 @@
 {
- "version": "0.2.81",
+ "version": "0.2.82",
  "shell": 4,
- "date": "2026-12-19T23:01:23.688Z",
- "notes": "Notes: native drums capacity, insert-test flake; export check names its windows",
+ "date": "2026-12-20T02:25:21.956Z",
+ "notes": "Native built-in instruments (Phase 3, part 2)",
  "files": [
   {
    "path": "css/base.css",
@@ -126,8 +126,8 @@
   },
   {
    "path": "js/instruments2.js",
-   "size": 22790,
-   "sha256": "1f67371d8776e1099a7d56358ac99b2cd434f04cb15897c58cf8d074bcb7a6ca"
+   "size": 23352,
+   "sha256": "6f06584b2aa16444c0b4d37f96d8cb084a3e91cf8cdd8ca84e0f956c2aab3072"
   },
   {
    "path": "js/instruments3.js",
@@ -176,8 +176,8 @@
   },
   {
    "path": "js/nativetrack.js",
-   "size": 21182,
-   "sha256": "b15eb5b36427fd8e7eeb9ef74a9ed268050da28fda24595c3ac224bfe8fe2972"
+   "size": 23485,
+   "sha256": "4fe9e90334b8184c24b2c14d96c5e128630d6ccdef97735e00fc3206034671df"
   },
   {
    "path": "js/packs-data.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "8d7227d6e61b5cfccc4541b9470ed69f580adc0e0ab42b60f09b174cb73c1c93"
+   "sha256": "58d2de8874fe751d3e14c70d20a6e9128f83dd4101deb747480dffb68119c514"
   }
  ]
 }
