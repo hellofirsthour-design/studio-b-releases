@@ -9,6 +9,20 @@
 // Parameter table: the order must match SynthParam in native/src/nativetrack.cpp.
 const NT_SYNTH = ['wave1', 'wave2', 'oct2', 'detune', 'mix2', 'sub', 'noise', 'ftype', 'cutoff', 'res', 'fenv', 'fA', 'fD', 'A', 'D', 'Sus', 'R', 'glide', 'mono', 'lfoRate', 'lfoAmt', 'gain'];
 const NT_WAVE = { sine: 0, sawtooth: 1, square: 2, triangle: 3 }, NT_FTYPE = { lowpass: 0, highpass: 1, bandpass: 2 };
+// The other built-in instruments (layout 6): their settings in nativetrack.cpp / poly.h order at 4000 + i; menus as indexes.
+const NT_POLY_CODE = { fm: 2, wave: 3, epiano: 4, pluck: 5, organ: 6, analog: 7, vast: 8 };
+const NT_POLY = {
+  fm: ['ratio', 'index', 'modDecay', 'modSustain', 'ratio2', 'index2', 'fine', 'A', 'D', 'S', 'R', 'cutoff', 'gain'],
+  wave: ['table', 'pos', 'posEnv', 'posDecay', 'voices', 'spread', 'cutoff', 'res', 'A', 'D', 'S', 'R', 'gain'],
+  epiano: ['tone', 'tine', 'decay', 'release', 'trem', 'tremRate', 'drive', 'gain'],
+  pluck: ['decay', 'bright', 'damp', 'body', 'pick', 'gain'],
+  organ: ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'perc', 'percDecay', 'percLevel', 'click', 'drive', 'rotary', 'rotaryDepth', 'tone', 'gain'],
+  analog: ['wave1', 'pw1', 'wave2', 'pw2', 'semis2', 'detune2', 'level2', 'sub', 'noise', 'unison', 'spread', 'polymod', 'cutoff', 'res', 'keytrack', 'fenv', 'fA', 'fD', 'fS', 'A', 'D', 'S', 'R', 'lfoRate', 'lfoAmt', 'lfoDest', 'glide', 'drive', 'gain'],
+  vast: ['table1', 'pos1', 'env1', 'lfo1', 'semis1', 'level1', 'table2', 'pos2', 'env2', 'lfo2', 'semis2', 'fine2', 'level2', 'unison', 'spread', 'ftype', 'cutoff', 'res', 'drive', 'envCut', 'lfoCut', 'mA', 'mD', 'mS', 'lfoRate', 'A', 'D', 'S', 'R', 'gain'],
+};
+const NT_MENUS = { table: ['basic', 'vocal', 'digital'], perc: ['off', '2nd', '3rd'], rotary: ['off', 'slow', 'fast'], wave1: ['saw', 'pulse', 'tri'], wave2: ['saw', 'pulse', 'tri'], lfoDest: ['pitch', 'cutoff', 'amp'], ftype: ['lowpass', 'bandpass', 'highpass'],
+  table1: ['basic', 'vocal', 'digital', 'harmonic', 'pwm', 'growl', 'metal', 'glass', 'formant'], table2: ['basic', 'vocal', 'digital', 'harmonic', 'pwm', 'growl', 'metal', 'glass', 'formant'] };
+const ntPolyValue = (type, k, v) => { const m = NT_MENUS[k]; return m && typeof v === 'string' ? Math.max(0, m.indexOf(v)) : +v || 0; };
 const ntValue = (k, v) => (k === 'wave1' || k === 'wave2' ? NT_WAVE[v] ?? 1 : k === 'ftype' ? NT_FTYPE[v] ?? 0 : k === 'mono' ? (v ? 1 : 0) : +v || 0);
 
 // Devices the native track can run, and their parameter blocks (device k at 2000 + k*100; see nativetrack.cpp).
@@ -59,13 +73,48 @@ function ntAbsorbable(devices) {
 const ntAvailable = () => !!(NE.on && NE.L && NE.L.nativeTracks && PITCH_OK);
 // Only the project's own tracks (not the sound browser's preview), and only while a slot is free: a track that can't
 // get one plays in the browser instead of going silent.
-// The instruments that run natively: the Synth, and (layout 5) Drums whose pads are all synthesized (a pad with a
-// sample of its own keeps the kit in the browser until samples can go to the engine).
-const ntInstOk = t => !!t.inst && (t.inst.type === 'synth' || (t.inst.type === 'drums' && NE.L.nativeTracks >= 5 && (t.inst.pads || []).every(p => !p.sampleId)));
+// The instruments that run natively: the Synth, (layout 6) the other synthesized instruments, (layout 5) Drums, and
+// (layout 7) the sample instruments and kits with samples on their pads (layout 5 and 6 engines can't hold samples, so
+// such a kit stays in the browser there).
+const NT_SMP_CODE = { sampler: 9, multi: 10, spectra: 11 };
+// an older app shell can't send samples; GP.nativeSamples = false keeps the sample instruments (and kits with sampled
+// pads) in the browser, with their effects as a native insert
+const ntCanSample = () => GP.nativeSamples !== false && !!(NATIVE && NATIVE.engine && NATIVE.engine.sample) && NE.L.nativeTracks >= 7;
+const ntInstOk = t => { const k = t.inst && t.inst.type, v = NE.L.nativeTracks; return !!k && (k === 'synth' || (NT_POLY[k] && v >= 6) || (NT_SMP_CODE[k] && ntCanSample()) || (k === 'drums' && v >= 5 && (ntCanSample() || (t.inst.pads || []).every(p => !p.sampleId)))); };
 const ntWanted = t => GP.nativeTracks === true && ntAvailable() && ntInstOk(t) && S.tracks.includes(t) && !!(neSlotOf(ntId(t)) || NE.free.length);
 // A change that decides where the instrument runs (a sample put on a drum pad): rebuild the track when it moved.
 function ntInstRefresh(t) { const r = RT.get(t.id); if (!r || !r.inst || !!(r.inst instanceof NativeSynth) === ntWanted(t)) return; removeBus(t); buildBus(t, 'track'); routeOut(t); rewire(t); applyMix(t); connectInputs(); }
 const ntId = t => 'nt:' + t.id;
+
+/* Samples for the native tracks. Each AudioBuffer a native track plays (a Cutline sample or its stretched copy, a zone,
+   a Spectra layer, a pad's sample) goes to the engine once, under an id of its own, and the track refers to the id.
+   A buffer the page lets go of is dropped from the engine too (the engine frees it once no voice plays it). */
+const NT_SMP = { ids: new WeakMap(), next: 1, free: [], pending: new Set(), fresh: true, fin: typeof FinalizationRegistry !== 'undefined' ? new FinalizationRegistry(id => { if (NE.on && NATIVE) NATIVE.engine.sampleFree(id); NT_SMP.free.push(id); }) : null };
+function ntSampleId(buf) {
+  if (!buf || !NATIVE || !NATIVE.engine.sample) return 0; let id = NT_SMP.ids.get(buf); if (id) return id;
+  if (NT_SMP.fresh) { NT_SMP.fresh = false; NATIVE.engine.sampleClear(); }   // ids from before a reload mean nothing now
+  id = NT_SMP.free.pop() || NT_SMP.next++; NT_SMP.ids.set(buf, id);
+  const ch = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c));
+  const p = NATIVE.engine.sample(id, buf.sampleRate, ch).catch(() => { }).finally(() => NT_SMP.pending.delete(p)); NT_SMP.pending.add(p);
+  if (NT_SMP.fin) NT_SMP.fin.register(buf, id);
+  return id;
+}
+// An export waits for samples still on their way to the engine.
+const ntSamplesReady = () => Promise.all([...NT_SMP.pending]);
+// The settings of the sample instruments (sampler.h) at 5000 + i; a value that needs more than a float's precision goes
+// as two floats that add up to it.
+const ntSplit = v => { const hi = Math.fround(+v || 0); return [hi, Math.fround((+v || 0) - hi)]; };
+function ntCutline(p, me) {   // Sampler.prepare() and cueRange(), worked out the same way
+  const s = SAMPLES.get(p.sampleId); if (!s) return null;
+  const tempoR = p.sync && p.srcBpm ? p.srcBpm / S.bpm : 1, P = Math.pow(2, p.semis / 12), stretchR = p.stretch ? tempoR * P : 1, rate = p.stretch ? P : P / tempoR;
+  let proc = procBuffer(s.buf, stretchR, isOffline());
+  if (!proc) {   // live: stretched in a moment, as the browser Cutline does
+    const key = p.sampleId + '|' + stretchR; if (me._stretch !== key) { me._stretch = key; setTimeout(() => { if (me.dead || me._stretch !== key) return; procBuffer(s.buf, stretchR, true); me._stretch = null; me.update(); }, 30); }
+    return null;
+  }
+  const cues = (p.cues || []).slice(0, 64).map((a, i) => { if (a == null) return [-1, -1]; const nx = p.cues.filter(c => c > a).sort((x, y) => x - y)[0]; return [a * stretchR, (nx != null ? nx : s.buf.duration) * stretchR]; });
+  return { proc, rate, cues };
+}
 
 // What a native slot with a device chain shares, whether it's a Synth track or an insert: it takes over the leading
 // run of devices it can run, forwards their settings, and reports the Glue Comp's gain reduction.
@@ -87,7 +136,7 @@ class NTDevHost {
         if (gr && gr.get) Object.defineProperty(r, 'reductionDb', { configurable: true, get() { const o = this._ntOwner; return o ? o.gr(this.d) : gr.get.call(this); } });
       }
     });
-    const stereo = !!this.kit || run.some(d => NT_WIDE.has(d.type)); if (stereo !== this.stereo) { this.stereo = stereo; this.wireOut(); }
+    const stereo = !!this.kit || !!this.wide || run.some(d => NT_WIDE.has(d.type)); if (stereo !== this.stereo) { this.stereo = stereo; this.wireOut(); }
     // a Prism EQ's spectrum display listens to the track's native output instead of its own (now silent) nodes
     this.ans.forEach(a => { try { this.out.disconnect(a); } catch (e) { } }); this.ans = run.filter(d => d.type === 'eq').map(d => devRT(d).an).filter(Boolean); this.ans.forEach(a => this.out.connect(a));
     this.sendDevs(); return ids;
@@ -117,7 +166,7 @@ class NTDevHost {
 
 class NativeSynth extends NTDevHost {
   constructor(t) {
-    super(t); this.held = new Map(); this._last = {}; this.kit = t.inst.type === 'drums'; this.stereo = this.kit;   // a kit is stereo (each pad has a pan)
+    super(t); this.held = new Map(); this._last = {}; this.kit = t.inst.type === 'drums'; this.poly = NT_POLY[t.inst.type] ? t.inst.type : null; this.smp = NT_SMP_CODE[t.inst.type] ? t.inst.type : null; this.stereo = this.kit;   // a kit is stereo (each pad has a pan)
     // once the slot is up, the track's current instrument sends everything (the track may have been rebuilt meanwhile)
     const ready = () => { const cur = (RT.get(t.id) || {}).inst, o = cur instanceof NativeSynth && cur.t === t && !cur.dead ? cur : this; if (o.dead) return; o._last = {}; o._dl = {}; o._dk = []; o.rate(); o.update(); o.sendDevs(); };
     const id = ntId(t), s = neSlotOf(id) || neLoad(id, { format: 'native', uid: 'synth', name: 'Synth' }, null, ready);
@@ -136,16 +185,40 @@ class NativeSynth extends NTDevHost {
   fr(time) { return Math.max(Math.round(time * ctx.sampleRate) - NE.lag * 128, Math.round(ctx.currentTime * ctx.sampleRate)); }
   update() {   // settings go over in raw units, only the ones that changed
     if (this.slot == null || this.dead) return; const p = this.t.inst, send = (k, i, v) => { if (this._last[k] !== v) { this._last[k] = v; NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: i, value: v }); } };
-    send('inst', 1003, this.kit ? 1 : 0);
-    if (this.kit) {   // pad k at 3000 + k*8: kind, tune, decay, level, pan
+    send('inst', 1003, this.kit ? 1 : this.poly ? NT_POLY_CODE[this.poly] : this.smp ? NT_SMP_CODE[this.smp] : 0);
+    if (this.kit) {   // pad k at 3000 + k*8: kind, tune, decay, level, pan, sample (0: synthesized)
       const pads = p.pads || []; send('npads', 1004, pads.length);
-      pads.forEach((d, k) => [Math.max(0, DRUM_KINDS.indexOf(d.kind)), +d.tune || 0, d.decay == null ? 1 : +d.decay, d.level == null ? 0.85 : +d.level, +d.pan || 0].forEach((v, f) => send('p' + k + ':' + f, 3000 + k * 8 + f, v)));
+      pads.forEach((d, k) => { const sm = d.sampleId && SAMPLES.get(d.sampleId); [Math.max(0, DRUM_KINDS.indexOf(d.kind)), +d.tune || 0, d.decay == null ? 1 : +d.decay, d.level == null ? 0.85 : +d.level, +d.pan || 0, sm ? ntSampleId(sm.buf) : 0].forEach((v, f) => send('p' + k + ':' + f, 3000 + k * 8 + f, v)); });
       return;
     }
+    if (this.smp) { this.updateSamples(p, send); return; }
+    if (this.poly) { const def = INST2_DEF[this.poly](); NT_POLY[this.poly].forEach((k, i) => send('q' + k, 4000 + i, ntPolyValue(this.poly, k, p[k] ?? def[k]))); return; }
     NT_SYNTH.forEach((k, i) => { const v = ntValue(k, p[k] ?? SYNTH_DEFAULT[k]); if (this._last[k] !== v) { this._last[k] = v; NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: i, value: v }); } });
   }
+  // Cutline, Zones, Spectra: their samples go to the engine, then their settings (5000 + i, see sampler.h)
+  updateSamples(p, send) {
+    const S0 = 5000, put = (k, i, v) => send('s' + k, S0 + i, +v || 0); let wide = false;
+    if (this.smp === 'sampler') {
+      const c = ntCutline(p, this), id = c ? ntSampleId(c.proc) : 0; wide = !!c && c.proc.numberOfChannels > 1;
+      const [r0, r1] = c ? ntSplit(c.rate) : [1, 0];
+      [id, r0, r1, p.mode === 'keys' ? 1 : 0, p.keyCue || 0, p.root != null ? p.root : 60, ['cue', 'gate', 'full'].indexOf(p.oneShot) < 0 ? 0 : ['cue', 'gate', 'full'].indexOf(p.oneShot), p.choke ? 1 : 0, p.attack, p.release, p.filter, p.gain].forEach((v, i) => put(i, i, v));
+      for (let i = 0; i < 64; i++) { const r = (c && c.cues[i]) || [-1, -1], [a0, a1] = ntSplit(r[0]), [b0, b1] = ntSplit(r[1]); [a0, a1, b0, b1].forEach((v, j) => put('c' + i + ':' + j, 100 + i * 4 + j, v)); }
+    } else if (this.smp === 'multi') {
+      const zs = (p.zones || []).slice(0, 32); put('nz', 399, zs.length); [p.A, p.R, p.gain].forEach((v, i) => put(i, i, v));
+      zs.forEach((z, k) => { const sm = SAMPLES.get(z.sampleId); if (sm && sm.buf.numberOfChannels > 1) wide = true;
+        [z.lo, z.hi, z.vlo || 0, z.vhi == null ? 127 : z.vhi, z.root, z.ls || 0, z.le || 0, z.gain || 0, sm ? ntSampleId(sm.buf) : 0].forEach((v, j) => put('z' + k + ':' + j, 400 + k * 10 + j, v)); });
+    } else {
+      const ids = ['A', 'B'].map(L => { const sid = p['sid' + L]; if (!sid || !(p['level' + L] > 0)) return 0; const b = spectralBuffer(sid, p['mode' + L], p['lo' + L], p['hi' + L]); if (b && b.numberOfChannels > 1) wide = true; return b ? ntSampleId(b) : 0; });
+      [ids[0], ids[1], p.levelA, p.levelB, p.tuneA || 0, p.tuneB || 0, p.root, p.loop ? 1 : 0, p.cutoff, p.A, p.D, p.S, p.R, p.gain].forEach((v, i) => put(i, i, v));
+    }
+    send('wide', 1005, wide ? 1 : 0);
+    if (wide !== !!this.wide) { this.wide = wide; const st = wide || this.devs.some(d => NT_WIDE.has(d.type)); if (st !== this.stereo) { this.stereo = st; this.wireOut(); } }
+  }
   noteOn(note, time, vel, dur, rv) {
-    if (this.slot == null) return null; if (this.kit) this.update(); const f = this.fr(time);   // pads are edited in place: send what changed
+    if (this.slot == null) return null; if (this.kit || this.poly || this.smp) this.update(); const f = this.fr(time);   // pads and settings are edited in place: send what changed
+    // the sample instruments and kits hear the exact velocity; Cutline playing while held, the note's length too
+    if ((this.kit || this.smp) && Math.abs(vel * 127 - Math.round(vel * 127)) > 1e-6) { const q = clamp(Math.round(vel * 65535), 0, 65535); neEvent(this.slot, f, 0xf6, q >> 8, q & 255); }
+    if (this.smp === 'sampler' && this.t.inst.oneShot === 'gate' && dur != null) { const q = clamp(Math.round(dur * ctx.sampleRate * 16), 0, 0xffffffff); neEvent(this.slot, f, 0xf4, (q >>> 8) & 255, q & 255); neEvent(this.slot, f, 0xf5, (q >>> 24) & 255, (q >>> 16) & 255); }
     neEvent(this.slot, f, 0x90, note, clamp(Math.round(vel * 127), 1, 127));
     if (dur != null) neEvent(this.slot, f + Math.max(1, Math.round(dur * ctx.sampleRate)), 0x80, note, rv == null ? 64 : clamp(Math.round(rv * 127), 0, 127));
     else this.held.set(note, (this.held.get(note) || 0) + 1);
@@ -153,7 +226,7 @@ class NativeSynth extends NTDevHost {
     return { note };
   }
   noteOff(v, time, rv) { if (this.slot == null || !v) return; neEvent(this.slot, this.fr(time), 0x80, v.note, rv == null ? 64 : clamp(Math.round(rv * 127), 0, 127)); const n = (this.held.get(v.note) || 1) - 1; if (n > 0) this.held.set(v.note, n); else this.held.delete(v.note); }
-  modulate(k, val) { if (k === 'cutoff' && this.slot != null) { this._last.cutoff = undefined; NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: NT_SYNTH.indexOf('cutoff'), value: +val || 0 }); } }
+  modulate(k, val) { if (k === 'cutoff' && this.slot != null && !this.kit && !this.poly) { this._last.cutoff = undefined; NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: NT_SYNTH.indexOf('cutoff'), value: +val || 0 }); } }
   allOff(time) { if (this.slot == null) return; const f = this.fr(time); this.held.clear(); neEvent(this.slot, f, 0xb0, 123, 0); }
   dispose() { this.stopNode(); }
 }
@@ -242,7 +315,9 @@ setInterval(() => {
   // more than 1 block in 200 per track, two windows in a row: sustained, not a hiccup (each window is ~750 blocks a track)
   NT_HEALTH.bad = h.tracks && h.gaps > h.tracks * 750 * 0.005 ? NT_HEALTH.bad + 1 : 0;
   if (NT_HEALTH.bad >= 2 && !NT_HEALTH.told) {
-    NT_HEALTH.told = true; const lag = GP.plugLag || 3;
-    toast(lag < 4 ? `Native tracks are falling behind (${h.gaps} gaps in 2 s). Set Settings → Audio → Plug-in buffer to ${lag + 1} blocks.` : `Native tracks are falling behind (${h.gaps} gaps in 2 s) at the safest buffer. Freeze a few tracks, or turn off Native tracks (beta) for this session.`, 9000);
+    // a longer pipe is the fix: take one more block now (one click beats steady crackle), up to two on top of Auto
+    if (NE_BURST.extra < 2 && !NE.lagForce) { NE_BURST.extra++; NT_HEALTH.bad = 0; neLagApply(neLagWant()); toast(`Native tracks were falling behind, so the plug-in buffer went up to ${NE.lag} blocks (${(NE.lag * 128 / ctx.sampleRate * 1000).toFixed(1)} ms, compensated).`, 6000); return; }
+    NT_HEALTH.told = true;
+    toast(`Native tracks are falling behind (${h.gaps} gaps in 2 s) even with a longer buffer. Freeze a few tracks, or turn off Native tracks (beta) for this session.`, 9000);
   }
 }, 2000);

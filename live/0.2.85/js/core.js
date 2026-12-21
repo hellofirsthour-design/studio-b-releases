@@ -77,6 +77,20 @@ const LIVE_CTX = ctx;
 // an open port keeps the whole finished render (graph, buffers, worklet thread) alive.
 const OFF_NODES = new Map();
 if (window.AudioWorkletNode) { const AWN = window.AudioWorkletNode; window.AudioWorkletNode = class extends AWN { constructor(c, n, o) { super(c, n, o); if (c !== LIVE_CTX) { if (!OFF_NODES.has(c)) OFF_NODES.set(c, []); OFF_NODES.get(c).push(this); } } }; }
+// PeriodicWaves are built for their context's sample rate, so each context keeps its own
+const PW_CACHE = new WeakMap();
+function pwCache() { let m = PW_CACHE.get(ctx); if (!m) PW_CACHE.set(ctx, (m = new Map())); return m; }
+// Chromium never frees an OfflineAudioContext that loaded an audio worklet (Electron 33 and 45 alike: about 15 MB per
+// render plus the whole rendered audio). A context made inside an iframe is torn down with the iframe, so each render
+// gets its own and removes it afterwards.
+function renderFrame() { const fr = document.createElement('iframe'); fr.style.display = 'none'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1; document.body.appendChild(fr); return fr; }
+function mainBuffer(b) { const o = new AudioBuffer({ length: b.length, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate }); for (let c = 0; c < b.numberOfChannels; c++) o.copyToChannel(b.getChannelData(c), c); return o; }
+// Chromium never frees an AnalyserNode (about 260 KB each, even disconnected and collected), and every graph rebuild
+// makes new meters, so the live context recycles them. Whoever frees one must first disconnect everything feeding it.
+const AN_POOL = [];
+function poolAnalyser(fft, smooth = 0.8) { const a = !isOffline() && AN_POOL.pop() || ctx.createAnalyser(); a.__pool = !isOffline(); a.fftSize = fft; a.smoothingTimeConstant = smooth; return a; }
+function freeAnalyser(a) { if (!a || !a.__pool || a.context !== LIVE_CTX || AN_POOL.includes(a)) return; try { a.disconnect(); } catch (e) { } AN_POOL.push(a); }
+function stopWorklet(n) { if (n && n.port) { try { n.port.onmessage = null; n.port.postMessage('__stop'); } catch (e) { } } }
 function releaseOffline(c) { (OFF_NODES.get(c) || []).forEach(n => { try { n.port.onmessage = null; n.port.close(); } catch (e) { } try { n.disconnect(); } catch (e) { } }); OFF_NODES.delete(c); }
 function setCtx(c) { ctx = c; }
 const isOffline = () => ctx !== LIVE_CTX;
@@ -92,6 +106,12 @@ function noiseBuffer() {
 /* Pitch worklet: YIN pitch detection + dual-tap delay-line shifter.
    Modes: correct (snap to key/scale at retune speed), shift (fixed interval). */
 const PITCH_WORKLET = `
+// Every processor stops for good on '__stop'. One that returns true keeps running (and stays in memory) after its node
+// is disconnected, so a released device or meter sends it this.
+const registerProcessor = (reg => (name, C) => reg(name, class extends C {
+  constructor(o) { super(o); this.port.addEventListener('message', e => { if (e.data === '__stop') this.__dead = true; }); this.port.start(); }
+  process(i, o, p) { return this.__dead ? false : super.process(i, o, p); }
+}))(globalThis.registerProcessor);
 // An effect whose input has been silent for longer than its tail outputs silence without doing the work. Built-in Web Audio
 // nodes already skip silence; audio worklets run every block unless they do this themselves.
 function idle(p, ins, outs, tail) {
@@ -241,7 +261,11 @@ class GWOut extends AudioWorkletProcessor {   // mix and routed tracks -> device
     const I = this.I, F = this.F, ch = I[4] || 2, inp = inputs[0] || [], w = I[0] >>> 0, r = Atomics.load(I, 1) >>> 0, mask = this.ring - 1;
     if (((w - r) >>> 0) + 128 >= this.ring) return true;          // the device is not taking audio: drop
     for (let i = 0; i < 128; i++) { const o = this.base + ((w + i) & mask) * ch; for (let c = 0; c < ch; c++) F[o + c] = inp[c] ? inp[c][i] : 0; }
-    Atomics.store(I, 0, (w + 128) | 0); return true;
+    Atomics.store(I, 0, (w + 128) | 0);
+    // how far rendering runs ahead of the wall clock swings by one burst (blocks rendered back to back): report the widest each second
+    const lead = currentFrame - Date.now() * sampleRate / 1000; if (!(this.mn <= lead)) this.mn = lead; if (!(this.mx >= lead)) this.mx = lead;
+    if ((this.n = (this.n || 0) + 128) >= sampleRate) { this.port.postMessage({ burst: this.mx - this.mn }); this.n = 0; this.mn = this.mx = undefined; }
+    return true;
   }
 }
 registerProcessor('gw-out', GWOut);

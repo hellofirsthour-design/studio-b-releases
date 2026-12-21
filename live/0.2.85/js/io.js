@@ -84,7 +84,7 @@ async function renderRangeOnce(from, to, { sr = 48000, tail = 2, onProgress, onl
   const tempos = [...new Set(tempoMap().map(x => x.bpm))], jobs = [];
   S.tracks.forEach(t => [...t.clips, ...(t.takes || []).flatMap(l => l.clips)].forEach(c => { if (c.type === 'audio' && c.warp && !c.timebase && SAMPLES.get(c.sampleId)) tempos.forEach(bpm => { const r = (c.srcBpm / bpm) * clipPitch(c); if (Math.abs(r - 1) > 0.002) jobs.push(requestWarp(c.sampleId, r)); }); }));
   await Promise.all(jobs);
-  const off = new OfflineAudioContext(2, Math.max(1, Math.ceil(secs * sr)), sr);
+  const fr = renderFrame(), off = new fr.contentWindow.OfflineAudioContext(2, Math.max(1, Math.ceil(secs * sr)), sr);
   if (NE.on) { await neRenderBegin(); NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 1)); }   // live plug-in nodes pause; the render's nodes use the slots
   T.renderGaps = null; const g0 = NE.on ? ntRenderGaps() : 0;
   const live = ctx; setCtx(off); await loadWorklets(off);
@@ -93,17 +93,18 @@ async function renderRangeOnce(from, to, { sr = 48000, tail = 2, onProgress, onl
     buildMaster(); rebuildAll();
     T.render = only || prefader ? { only, prefader } : null;
     if (only) isolateForRender(only, prefader);
+    if (NE.on && typeof ntSamplesReady === 'function') await ntSamplesReady();   // samples a native track just sent the engine
     T.anchorTime = 0.02; T.anchorPos = from; T.nextPos = from; T.firstPos = from; T.started.clear(); T.playing = true; T.countUntil = null; S.loop.on = false;
     startAudioAt(from, 0.02);
     const hop = 0.1;
     for (let t = 0; t < secs; t += hop) {
       off.suspend(Math.round(t * sr / 128) * 128 / sr).then(() => { try { if (T.nextPos < to) { const end = Math.min(to, posAt(off.currentTime + 0.25)); while (T.nextPos < end) { const a = T.nextPos, b = Math.min(end, Math.floor(a + 1e-9) + 1); scheduleWindow(a, b); T.nextPos = b; } } if (onProgress) onProgress(off.currentTime / secs); } catch (e) { console.error('render step', e); T.nextPos = Math.max(T.nextPos, posAt(off.currentTime + 0.25)); } off.resume(); }).catch(() => { });
     }
-    return await off.startRendering();
+    return mainBuffer(await off.startRendering());
   } finally {
     S.loop.on = loopWas; T.render = null; T.playing = false; T.srcs = []; setCtx(live); Object.assign(T, saved);
     if (NE.on) { T.renderGaps = { n: ntRenderSlots().length, gaps: ntRenderGaps() - g0 }; NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 0)); await neRenderEnd(); }
-    buildMaster(); rebuildAll(); applyAllMix(); releaseOffline(off); T.busy = false; document.body.classList.remove('busy');
+    buildMaster(); rebuildAll(); applyAllMix(); releaseOffline(off); fr.remove(); T.busy = false; document.body.classList.remove('busy');
   }
 }
 // Silence everything except one bus. For a return, tracks still feed its send but not the main output.

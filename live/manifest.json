@@ -1,8 +1,8 @@
 {
- "version": "0.2.84",
+ "version": "0.2.85",
  "shell": 4,
- "date": "2026-12-21T02:33:52.536Z",
- "notes": "Native sample instruments (Phase 3, part 3)",
+ "date": "2026-12-21T15:57:10.495Z",
+ "notes": "Pipe length follows Chromium's render bursts (auto plug-in buffer)",
  "files": [
   {
    "path": "css/base.css",
@@ -66,8 +66,8 @@
   },
   {
    "path": "js/core.js",
-   "size": 26428,
-   "sha256": "4df7df0cf021ad59ef22283b0114924416ec4bd35eda216b8c47f7d7688a83a9"
+   "size": 26866,
+   "sha256": "90dc9514e9001924235dbedcba3b1bbed1c8ab5d9efba3a41232970efd185a32"
   },
   {
    "path": "js/devices.js",
@@ -171,13 +171,13 @@
   },
   {
    "path": "js/native.js",
-   "size": 17499,
-   "sha256": "cabe7ce163aa464425875131a6bc3850574e02419b6e76343c63a2e18c2bd066"
+   "size": 19443,
+   "sha256": "f70061d2f71d8406b90253e22d33f2201a2f0d941d41952760453a09869af453"
   },
   {
    "path": "js/nativetrack.js",
-   "size": 29468,
-   "sha256": "60c4f28e7926d9e739c88ef7628efe53d58c6705127c0e69511d01183b5d3765"
+   "size": 29715,
+   "sha256": "b8e703e24d09e06a190bfeb634dff51f01db981c4c956d200acdccd1b5735419"
   },
   {
    "path": "js/packs-data.js",
@@ -196,8 +196,8 @@
   },
   {
    "path": "js/prefs.js",
-   "size": 30949,
-   "sha256": "c34ad94511f9b4e07a951e4caf3bfe5ee70af02fc75b30d64852c12d8d0f7180"
+   "size": 31150,
+   "sha256": "d2ade91d8255047a452c312d1e0f309517275f02a6a69e8cfcb436a007316c54"
   },
   {
    "path": "js/racks.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "cb17187afbb577398c30aed405f487ed8ebdc42ea4bfbe5814a7ce52223f3c88"
+   "sha256": "989661c0157a9f7602dc0291605780b5b3456caeb1626d6727f38d830ccba608"
   }
  ]
 }
