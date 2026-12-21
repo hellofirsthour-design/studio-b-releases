@@ -3,7 +3,8 @@
 const sm = (param, v, t = 0.015) => (ctx.currentTime === 0 && typeof isOffline === 'function' && isOffline() ? param.setValueAtTime(v, 0) : param.setTargetAtTime(v, ctx.currentTime, t));
 // Stop every source a device or instrument started and disconnect every node it owns, so a rebuilt graph leaves nothing running behind.
 const RELEASE_SKIP = new Set(['scSrc']);   // nodes a device only borrows (another track's output)
-function releaseNodes(o) { Object.entries(o).forEach(([k, v]) => { if (RELEASE_SKIP.has(k)) return; const list = Array.isArray(v) ? v : [v]; list.forEach(n => { if (n instanceof AudioScheduledSourceNode) { try { n.stop(); } catch (e) { } } if (n instanceof AudioNode) { try { n.disconnect(); } catch (e) { } if (n.port) { try { n.port.onmessage = null; } catch (e) { } } } else if (n && typeof n === 'object' && !Array.isArray(v) && n.constructor === Object && Object.values(n).some(x => x instanceof AudioNode)) releaseNodes(n); }); }); }
+const isNode = n => !!n && typeof n.connect === 'function' && typeof n.disconnect === 'function' && 'numberOfInputs' in n;   // also nodes of a render's iframe context
+function releaseNodes(o, top = true) { const pooled = releaseNodes.p = top ? [] : releaseNodes.p; Object.entries(o).forEach(([k, v]) => { if (RELEASE_SKIP.has(k)) return; const list = Array.isArray(v) ? v : [v]; list.forEach(n => { if (isNode(n) && typeof n.stop === 'function' && 'onended' in n) { try { n.stop(); } catch (e) { } } if (isNode(n)) { try { n.disconnect(); } catch (e) { } stopWorklet(n); if (n.__pool) pooled.push(n); } else if (n && typeof n === 'object' && n.constructor === Object && Object.values(n).some(isNode)) releaseNodes(n, false); }); }); if (top) pooled.forEach(freeAnalyser); }
 class Base {
   constructor(d) { this.d = d; this.input = ctx.createGain(); this.output = ctx.createGain(); }
   wetDry() { this.dry = ctx.createGain(); this.wet = ctx.createGain(); this.input.connect(this.dry); this.dry.connect(this.output); this.wet.connect(this.output); }
@@ -34,7 +35,7 @@ const EQ_TYPES = { bell: 'peaking', 'low shelf': 'lowshelf', 'high shelf': 'high
 class EQDev extends Base {
   constructor(d) {
     super(d); this.post = ctx.createGain(); this.post.connect(this.output);
-    this.an = ctx.createAnalyser(); this.an.fftSize = 4096; this.an.smoothingTimeConstant = 0.8; this.post.connect(this.an);
+    this.an = poolAnalyser(4096); this.post.connect(this.an);
     this.bandF = []; this.sig = ''; this.rebuild();
   }
   sigOf() { return (this.d.p.linear ? 'L|' : '') + this.d.p.bands.map(b => [b.on, b.type, b.slope].join()).join('|'); }

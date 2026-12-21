@@ -148,7 +148,7 @@ const PREF_PANES = {
         prow('Plug-ins found', `<b class="pfval">${n}</b>${f ? ` <span class="pfnote">${f} could not load</span>` : ''}<button class="btn prim tiny" id="pfRescan">Rescan</button>`, NE.catalog.scannedAt ? 'Last scan ' + new Date(NE.catalog.scannedAt).toLocaleString() : 'Not scanned yet') +
         psec('Timing') +
         prow('Delay compensation', ptog('pfPdc', GP.pdc !== false), 'Delays the other tracks to match each plug-in\'s latency') +
-        prow('Plug-in buffer', psel('pfLag', [[2, '2 blocks (lowest latency)'], [3, '3 blocks (default)'], [4, '4 blocks (safest)']], GP.plugLag || 3), 'Raise it if plug-ins crackle') +
+        prow('Plug-in buffer', psel('pfLag', [[0, `Auto (${neLagAuto()} blocks here)`], [4, 'At least 4 blocks'], [6, 'At least 6 blocks'], [8, 'At least 8 blocks']], GP.plugLag >= 4 ? GP.plugLag : 0), `Now ${NE.lag} blocks, ${(NE.lag * 128 / LIVE_CTX.sampleRate * 1000).toFixed(1)} ms (compensated). Auto follows how your system delivers audio; raise it if plug-ins crackle`) +
         (f ? psec('Could not load') + (NE.catalog.failed || []).slice(0, 30).map(x => prow(esc(basename(x.path)), `<span class="pfnote">${esc(x.error)}</span>`)).join('') : '');
     },
     bind() {
@@ -159,7 +159,7 @@ const PREF_PANES = {
       if ($('#pfClearFolders')) $('#pfClearFolders').onclick = () => { GP.vst3Folders = []; saveGP(); showPrefs(); };
       $('#pfRescan').onclick = async () => { await neScan(); showPrefs(); };
       tog('pfPdc', () => GP.pdc !== false, v => { GP.pdc = v; saveGP(); applyPDC(); });
-      $('#pfLag').onchange = e => { GP.plugLag = +e.target.value; NE.lag = GP.plugLag; saveGP(); rebuildAll(); schedulePDC(); };
+      $('#pfLag').onchange = e => { GP.plugLag = +e.target.value; NE_BURST.extra = 0; saveGP(); neLagApply(neLagWant()); showPrefs(); };
     },
   },
   record: {

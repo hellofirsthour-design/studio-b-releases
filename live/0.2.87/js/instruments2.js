@@ -47,9 +47,8 @@ class FMSynth extends PolyBase {
     return this.finish({ amp, srcs }, time, dur, rv);
   }
 }
-const WT_CACHE = new Map();
 function wavetable(name, i) { // 5 frames per table, built from harmonics
-  const key = name + i; if (WT_CACHE.has(key)) return WT_CACHE.get(key); const n = 64, re = new Float32Array(n), im = new Float32Array(n);
+  const key = 'wt:' + name + i, cache = pwCache(); if (cache.has(key)) return cache.get(key); const n = 64, re = new Float32Array(n), im = new Float32Array(n);
   for (let h = 1; h < n; h++) {
     let a = 0; const x = i / 4;
     if (name === 'basic') a = h === 1 ? 1 : (1 - x) * (h % 2 ? 1 / (h * h) : 0) * (x < 0.5 ? 1 : 0) + x * (1 / h) * (x <= 0.75 ? 1 : h % 2 ? 1.2 : 0);
@@ -57,7 +56,7 @@ function wavetable(name, i) { // 5 frames per table, built from harmonics
     else a = (h % (2 + Math.floor(x * 4)) === 1 ? 1 : 0.15) / Math.pow(h, 0.6 + (1 - x) * 0.8);
     im[h] = a;
   }
-  const w = ctx.createPeriodicWave(re, im); WT_CACHE.set(key, w); return w;
+  const w = ctx.createPeriodicWave(re, im); cache.set(key, w); return w;
 }
 class WaveSynth extends PolyBase {
   noteOn(note, time, vel, dur, rv, mpe) {

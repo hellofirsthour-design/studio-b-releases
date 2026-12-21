@@ -6,7 +6,7 @@ const MOD_TYPES = new Set(['lfo', 'envf', 'shaper']);
 const NO_MOD = { verb: ['decay', 'size', 'damp', 'width'], tune: ['key', 'scale'] };
 const MOD_DIVS = [[1, '1/16'], [2, '1/8'], [4, '1/4'], [8, '1/2'], [16, '1 bar'], [32, '2 bars'], [64, '4 bars']];
 class ModDev extends Base {
-  constructor(d) { super(d); this.input.connect(this.output); if (d.type === 'envf') { this.an = ctx.createAnalyser(); this.an.fftSize = 1024; this.input.connect(this.an); this.buf = new Float32Array(1024); } this.env = 0; this.v = 0; this.lt = null; }
+  constructor(d) { super(d); this.input.connect(this.output); if (d.type === 'envf') { this.an = poolAnalyser(1024); this.input.connect(this.an); this.buf = new Float32Array(1024); } this.env = 0; this.v = 0; this.lt = null; }
   set() { }
 }
 const modDef = { lfo: () => ({ target: '', shape: 'sine', sync: true, div: 16, rate: 1, depth: 0.5, offset: 0, phase: 0 }), envf: () => ({ target: '', gain: 0, attack: 10, release: 200, depth: 0.6 }), shaper: () => ({ target: '', div: 4, glide: false, depth: 0.6, ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(i => ['s' + i, Math.sin(i * 0.8) * 0.8])) }) };
