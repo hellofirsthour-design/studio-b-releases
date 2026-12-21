@@ -1,8 +1,8 @@
 {
- "version": "0.2.87",
+ "version": "0.2.88",
  "shell": 4,
- "date": "2026-12-21T16:07:36.530Z",
- "notes": "Boost the bridge pump to audio priority by default; notes for pipe scheduling",
+ "date": "2026-12-21T16:19:09.014Z",
+ "notes": "Fix export crash with native inserts on a longer pipe: clip fade times before the start clamp to it",
  "files": [
   {
    "path": "css/base.css",
@@ -96,8 +96,8 @@
   },
   {
    "path": "js/engine.js",
-   "size": 63322,
-   "sha256": "67b47bd574782f758b25766e03835af3f2304f2a9938a083723f2ba9ad8ae0e3"
+   "size": 63393,
+   "sha256": "eef846452ccba66c8e1047c59cf16aa0667ecdb498b5b87f627ccfee23cb0eb2"
   },
   {
    "path": "js/features.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "62b62c9fccd02d896dfca489c015a78ab9bc0c2b421f279d7e0033a35fa68122"
+   "sha256": "ab657791a3bf58cd14d8b8700ebc7309a116b9f39090fc57587639e2835a8506"
   }
  ]
 }

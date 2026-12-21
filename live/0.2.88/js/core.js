@@ -259,9 +259,13 @@ class GWOut extends AudioWorkletProcessor {   // mix and routed tracks -> device
   process(inputs) {
     if (this.dead) return false;                                   // replaced by a newer node: never write again
     const I = this.I, F = this.F, ch = I[4] || 2, inp = inputs[0] || [], w = I[0] >>> 0, r = Atomics.load(I, 1) >>> 0, mask = this.ring - 1;
-    if (((w - r) >>> 0) + 128 >= this.ring) return true;          // the device is not taking audio: drop
+    if (((w - r) >>> 0) + 128 >= this.ring) { Atomics.add(I, 7, 1); return true; }   // the device is not taking audio: drop (counted in word 7)
     for (let i = 0; i < 128; i++) { const o = this.base + ((w + i) & mask) * ch; for (let c = 0; c < ch; c++) F[o + c] = inp[c] ? inp[c][i] : 0; }
-    Atomics.store(I, 0, (w + 128) | 0); return true;
+    Atomics.store(I, 0, (w + 128) | 0);
+    // how far rendering runs ahead of the wall clock swings by one burst (blocks rendered back to back): report the widest each second
+    const lead = currentFrame - Date.now() * sampleRate / 1000; if (!(this.mn <= lead)) this.mn = lead; if (!(this.mx >= lead)) this.mx = lead;
+    if ((this.n = (this.n || 0) + 128) >= sampleRate) { this.port.postMessage({ burst: this.mx - this.mn }); this.n = 0; this.mn = this.mx = undefined; }
+    return true;
   }
 }
 registerProcessor('gw-out', GWOut);

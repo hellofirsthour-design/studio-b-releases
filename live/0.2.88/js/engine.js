@@ -324,7 +324,7 @@ function startAudio(t, c, pos, when) {
   // a native insert hands the track's audio back lag blocks late, so its clips start that much early. A start that would
   // fall in the past skips into the clip instead, so the clip still lines up.
   const lead = !c.frozen && r.nx && r.nx.active ? r.nx.lead() : 0, base = lead ? r.nx.early(when) : when, w0 = Math.max(ctx.currentTime, base), skip = lead ? w0 - base : 0;
-  const at = p => (lead ? base : w0) + durSec(pos, p - pos), dur = durSec(pos, segEnd - pos), tEnd = (lead ? base : w0) + dur;
+  const at = p => Math.max(w0, (lead ? base : w0) + durSec(pos, p - pos)) /* a point before the start lands on it */, dur = durSec(pos, segEnd - pos), tEnd = Math.max(w0, (lead ? base : w0) + dur);
   const startsClip = pos <= a + 1e-6, endsClip = segEnd >= b - 1e-6;
   g.gain.setValueAtTime(startsClip ? 0 : clipGainAt(c, pos, sp), w0);
   if (startsClip) g.gain.linearRampToValueAtTime(clipGainAt(c, Math.min(segEnd, pos + 0.01), sp), at(Math.min(segEnd, pos + 0.01)));

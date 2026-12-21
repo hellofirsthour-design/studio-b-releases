@@ -36,12 +36,31 @@ function inChoices() { const out = []; for (let c = 1; c <= IO.inCh; c += 2) out
 /* ---------- the engine ---------- */
 const NE = { avail: null, on: false, L: null, sab: null, I: null, worker: null, dev: null, outNode: null, inNode: null, keep: null, error: null,
   slots: new Map(), free: [...Array(64).keys()], catalog: { vst3: [], au: [], failed: [] }, lag: 3 };
+/* Pipe length. A plug-in or native track hears block n back while the worklet asks for block n + lag. Chromium renders in bursts
+   (several 128-frame blocks back to back, then a pause), and every block of a burst is asked for at once, so the pipe has to be
+   longer than a burst or the answer can never be there in time. gw-out measures the bursts; the pipe is one block longer than
+   the usual burst. Settings → Plug-in buffer can ask for more (never less), and lasting gaps add one more block. */
+const NE_BURST = { hist: [], extra: 0 };
+function neBurstBlocks(q) {
+  const h = NE_BURST.hist; if (!h.length) return Math.max(1, Math.round((LIVE_CTX.baseLatency || 0.01) * LIVE_CTX.sampleRate / 128));
+  const s = [...h].sort((a, b) => a - b); return Math.max(1, Math.round(s[Math.min(s.length - 1, Math.floor(s.length * q))] / 128));
+}
+const neLagAuto = () => Math.min(16, Math.max(2, neBurstBlocks(0.75) + 1));
+const neLagWant = () => NE.lagForce || Math.min(16, Math.max(neLagAuto() + NE_BURST.extra, GP.plugLag >= 4 ? GP.plugLag : 0));
+function neLagApply(want) { if (want === NE.lag) return false; NE.lag = want; if (NE.on) { rebuildAll(); schedulePDC(); } return true; }
+function neBurst(frames) {   // one reading a second from gw-out: the widest burst in that second, in frames
+  const h = NE_BURST.hist; h.push(frames); if (h.length > 15) h.shift(); if (h.length < 4 || NE.lagForce) return;
+  // raise as soon as the usual burst outgrows the pipe; shrink only when even the widest recent burst fits a shorter one
+  const up = neLagWant(), down = Math.min(16, Math.max(neBurstBlocks(1) + 1 + NE_BURST.extra, GP.plugLag >= 4 ? GP.plugLag : 2));
+  const want = up > NE.lag ? up : down < NE.lag ? down : NE.lag;
+  if (want !== NE.lag && !T.playing && !T.busy && !isOffline()) neLagApply(want);   // a rebuild clicks: only while stopped
+}
 const neSlotBase = slot => NE.L.header + 2 * NE.L.ring * NE.L.maxCh + slot * NE.L.slotWords;
 async function neInit() {
   if (!IS_DESKTOP || !NATIVE.engine) return false;
   try { NE.avail = await NATIVE.engine.available(); } catch (e) { return false; }
   if (!NE.avail.ok) { console.warn('native engine unavailable:', NE.avail.error); return false; }
-  NE.L = NE.avail.layout; NE.lag = GP.plugLag || 3; NE.free = [...Array(NE.L.slots || 64).keys()];
+  NE.L = NE.avail.layout; NE.lag = neLagWant(); NE.free = [...Array(NE.L.slots || 64).keys()];
   try { NE.catalog = await NATIVE.engine.plugins(); } catch (e) { }
   NATIVE.engine.onScan(p => showBusy(`Scanning plug-ins… ${p.done} of ${p.total}: ${p.name}`));
   if (GP.engine === 'web') return false;
@@ -65,6 +84,7 @@ async function neStart() {
   const opt = { sab: NE.sab, ring: NE.L.ring, header: NE.L.header, maxCh: NE.L.maxCh };
   neRetire();   // the previous device's nodes must stop writing into the shared buffer, or the device hears them all at once
   NE.outNode = new AudioWorkletNode(LIVE_CTX, 'gw-out', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: r.outputs, channelCountMode: 'explicit', channelInterpretation: 'discrete', processorOptions: opt });
+  NE.outNode.port.onmessage = e => { if (e.data && e.data.burst != null) neBurst(e.data.burst); };
   NE.keep = NE.keep || LIVE_CTX.createGain(); NE.keep.gain.value = 0; NE.outNode.connect(NE.keep); NE.keep.connect(LIVE_CTX.destination);   // keeps the worklet running
   NE.inNode = r.inputs ? new AudioWorkletNode(LIVE_CTX, 'gw-in', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [r.inputs], processorOptions: opt }) : null;
   if (NE.inNode) NE.inNode.connect(NE.keep);

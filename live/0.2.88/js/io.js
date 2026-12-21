@@ -93,6 +93,7 @@ async function renderRangeOnce(from, to, { sr = 48000, tail = 2, onProgress, onl
     buildMaster(); rebuildAll();
     T.render = only || prefader ? { only, prefader } : null;
     if (only) isolateForRender(only, prefader);
+    if (NE.on && typeof ntSamplesReady === 'function') await ntSamplesReady();   // samples a native track just sent the engine
     T.anchorTime = 0.02; T.anchorPos = from; T.nextPos = from; T.firstPos = from; T.started.clear(); T.playing = true; T.countUntil = null; S.loop.on = false;
     startAudioAt(from, 0.02);
     const hop = 0.1;
