@@ -1,9 +1,8 @@
 /* ============ Ember (analog poly) and Vast (wavetable) ============ */
-const PULSE_W = new Map();
 function pulseWave(pw) { // a pulse of the given width as a band-limited periodic wave
-  const k = Math.round(clamp(pw, 0.05, 0.95) * 20) / 20; if (PULSE_W.has(k)) return PULSE_W.get(k);
+  const k = Math.round(clamp(pw, 0.05, 0.95) * 20) / 20; const cache = pwCache(); if (cache.has('pw' + k)) return cache.get('pw' + k);
   const n = 128, re = new Float32Array(n), im = new Float32Array(n); for (let h = 1; h < n; h++) { re[h] = 2 / (h * Math.PI) * Math.sin(h * Math.PI * k) * Math.cos(h * Math.PI * k); im[h] = 2 / (h * Math.PI) * Math.sin(h * Math.PI * k) * Math.sin(h * Math.PI * k); }
-  const w = ctx.createPeriodicWave(re, im); PULSE_W.set(k, w); return w;
+  const w = ctx.createPeriodicWave(re, im); cache.set('pw' + k, w); return w;
 }
 const constSrc = (v, t) => { const c = ctx.createConstantSource(); c.offset.setValueAtTime(v, t); return c; };
 function envOn(param, t, p, amt, base = 0) { param.setValueAtTime(base, t); param.linearRampToValueAtTime(base + amt, t + p.fA); param.setTargetAtTime(base + amt * p.fS, t + p.fA, Math.max(0.005, p.fD / 3)); }
@@ -45,10 +44,9 @@ INST2_CLS.analog = Ember; INST_NAMES.analog = 'Ember'; INST_BLURB.analog = 'Anal
 
 /* --- Vast: two-oscillator wavetable synth --- */
 const VAST_TABLES = ['basic', 'vocal', 'digital', 'harmonic', 'pwm', 'growl', 'metal', 'glass', 'formant'];
-const WT2_CACHE = new Map();
 function wavetable2(name, i) { // 5 frames per table
   if (['basic', 'vocal', 'digital'].includes(name)) return wavetable(name, i);
-  const key = name + i; if (WT2_CACHE.has(key)) return WT2_CACHE.get(key); const n = 96, re = new Float32Array(n), im = new Float32Array(n), x = i / 4;
+  const key = 'wt2:' + name + i, cache = pwCache(); if (cache.has(key)) return cache.get(key); const n = 96, re = new Float32Array(n), im = new Float32Array(n), x = i / 4;
   for (let h = 1; h < n; h++) {
     let a = 0;
     if (name === 'harmonic') a = (h <= 1 + Math.round(x * 14) ? 1 : 0) / Math.pow(h, 0.7);                                         // harmonics fade in one by one
@@ -59,7 +57,7 @@ function wavetable2(name, i) { // 5 frames per table
     else if (name === 'formant') { const F = [[3, 9, 13], [4, 10, 15], [6, 12, 18], [9, 14, 20], [12, 18, 24]][i]; a = F.reduce((s, c, k) => s + Math.exp(-Math.pow(h - c, 2) / 2.5) / (k + 1), 0) + (h === 1 ? 0.3 : 0); }
     im[h] = a;
   }
-  const w = ctx.createPeriodicWave(re, im); WT2_CACHE.set(key, w); return w;
+  const w = ctx.createPeriodicWave(re, im); cache.set(key, w); return w;
 }
 // position (0..1) is a signal; each of the five frames gets a triangular slice of it, so envelopes and LFOs sweep smoothly through the table
 const FRAME_CURVES = [0, 1, 2, 3, 4].map(i => { const n = 1024, c = new Float32Array(n); for (let k = 0; k < n; k++) { const pos = (k / (n - 1)) * 2 - 1, fr = clamp(pos, 0, 1) * 4; c[k] = Math.max(0, 1 - Math.abs(fr - i)); } return c; });

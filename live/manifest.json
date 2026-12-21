@@ -1,8 +1,8 @@
 {
- "version": "0.2.83",
+ "version": "0.2.84",
  "shell": 4,
- "date": "2026-12-20T18:00:58.487Z",
- "notes": "Fix render and graph-rebuild memory leaks",
+ "date": "2026-12-21T02:33:52.536Z",
+ "notes": "Native sample instruments (Phase 3, part 3)",
  "files": [
   {
    "path": "css/base.css",
@@ -121,8 +121,8 @@
   },
   {
    "path": "js/instruments.js",
-   "size": 15247,
-   "sha256": "4bb1fb3372eac9f46a4f303a4516637fb27e736e42ff3c67e3fc69066932c425"
+   "size": 15793,
+   "sha256": "0b2133aef905082d693c40a39f10ba7dd3ef0f724c8aeb074ca265573c812b24"
   },
   {
    "path": "js/instruments2.js",
@@ -136,8 +136,8 @@
   },
   {
    "path": "js/io.js",
-   "size": 47802,
-   "sha256": "38686da308296b82cae95753bfdbb605983fc0951fb9e936353b542cac25cd29"
+   "size": 47930,
+   "sha256": "70ac17d968c1f4f96dfa26342ab5b77ee3c36ad4b56fe597fb8cb1a5bf94ada1"
   },
   {
    "path": "js/look.js",
@@ -176,8 +176,8 @@
   },
   {
    "path": "js/nativetrack.js",
-   "size": 23485,
-   "sha256": "4fe9e90334b8184c24b2c14d96c5e128630d6ccdef97735e00fc3206034671df"
+   "size": 29468,
+   "sha256": "60c4f28e7926d9e739c88ef7628efe53d58c6705127c0e69511d01183b5d3765"
   },
   {
    "path": "js/packs-data.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "761d3f3d7977256769d335c8a699db2fba28293a090e68d09ca1220a8b34123f"
+   "sha256": "cb17187afbb577398c30aed405f487ed8ebdc42ea4bfbe5814a7ce52223f3c88"
   }
  ]
 }

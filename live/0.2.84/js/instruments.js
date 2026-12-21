@@ -103,6 +103,15 @@ class Synth {
   dispose() { try { this.lfo.stop(); this.lfo.disconnect(); } catch (e) { } }
 }
 
+// A sample stretched by a ratio, made once per sample and ratio and shared by the browser Cutline and the native one
+// (so an export reuses what the live track already made). sync: make it now if it isn't made yet.
+const PROC_CACHE = new WeakMap();
+function procBuffer(buf, r, sync) {
+  if (r === 1) return buf; let m = PROC_CACHE.get(buf); if (!m) PROC_CACHE.set(buf, (m = new Map()));
+  if (m.has(r)) { const b = m.get(r); m.delete(r); m.set(r, b); return b; }   // most recently used last
+  if (!sync) return null; const b = stretchBuffer(buf, r); m.set(r, b); if (m.size > 3) m.delete(m.keys().next().value); return b;
+}
+
 /* Sampler: Serato-style cue chopping, key shift and tempo sync on one loaded sample. */
 class Sampler {
   constructor(t) {
@@ -124,12 +133,11 @@ class Sampler {
     const key = [p.sampleId, p.semis, p.sync ? S.bpm : 0, p.stretch, p.srcBpm].join('|');
     if (key === this.procKey && !force) return;
     this.procKey = key;
-    if (p.stretch) { this.stretchR = tempoR * P; this.rate = P; this.proc = this.stretchR === 1 ? s.buf : null; }
+    if (p.stretch) { this.stretchR = tempoR * P; this.rate = P; this.proc = procBuffer(s.buf, this.stretchR, isOffline()); }
     else { this.stretchR = 1; this.rate = P / tempoR; this.proc = s.buf; }
-    if (!this.proc && isOffline()) { this.proc = stretchBuffer(s.buf, this.stretchR); return; }
     if (!this.proc) {
       clearTimeout(this._job); const want = key; const bz = document.getElementById('busy'); if (bz) bz.hidden = false;
-      this._job = setTimeout(() => { if (this.procKey !== want) return; this.proc = stretchBuffer(s.buf, this.stretchR); const bz2 = document.getElementById('busy'); if (bz2) bz2.hidden = true; }, 30);
+      this._job = setTimeout(() => { if (this.procKey !== want) return; this.proc = procBuffer(s.buf, this.stretchR, true); const bz2 = document.getElementById('busy'); if (bz2) bz2.hidden = true; }, 30);
     }
   }
   cueRange(i) {
