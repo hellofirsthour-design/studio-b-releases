@@ -1,8 +1,8 @@
 {
- "version": "0.2.88",
+ "version": "0.2.89",
  "shell": 4,
- "date": "2026-12-21T16:19:09.014Z",
- "notes": "Fix export crash with native inserts on a longer pipe: clip fade times before the start clamp to it",
+ "date": "2026-12-21T16:21:33.380Z",
+ "notes": "Auto pipe length only grows, and starts from the reported latency rounded up",
  "files": [
   {
    "path": "css/base.css",
@@ -171,8 +171,8 @@
   },
   {
    "path": "js/native.js",
-   "size": 19443,
-   "sha256": "f70061d2f71d8406b90253e22d33f2201a2f0d941d41952760453a09869af453"
+   "size": 19435,
+   "sha256": "ce62472ba82594e0e178a3cc5c05f6c3b1c7e5a5a69d10f3d5b77080c4824d51"
   },
   {
    "path": "js/nativetrack.js",
@@ -196,8 +196,8 @@
   },
   {
    "path": "js/prefs.js",
-   "size": 31150,
-   "sha256": "d2ade91d8255047a452c312d1e0f309517275f02a6a69e8cfcb436a007316c54"
+   "size": 31135,
+   "sha256": "96feaa3f9659c314fc5c14a4f047aa032580ca45531754adc4204b2d4933d0c7"
   },
   {
    "path": "js/racks.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "ab657791a3bf58cd14d8b8700ebc7309a116b9f39090fc57587639e2835a8506"
+   "sha256": "f8e61f6003ed4b7f8ed89d078c28d2a83459437f454d9039ec1bb262f40b4b72"
   }
  ]
 }

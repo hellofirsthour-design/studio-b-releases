@@ -315,7 +315,9 @@ setInterval(() => {
   // more than 1 block in 200 per track, two windows in a row: sustained, not a hiccup (each window is ~750 blocks a track)
   NT_HEALTH.bad = h.tracks && h.gaps > h.tracks * 750 * 0.005 ? NT_HEALTH.bad + 1 : 0;
   if (NT_HEALTH.bad >= 2 && !NT_HEALTH.told) {
-    NT_HEALTH.told = true; const lag = GP.plugLag || 3;
-    toast(lag < 4 ? `Native tracks are falling behind (${h.gaps} gaps in 2 s). Set Settings → Audio → Plug-in buffer to ${lag + 1} blocks.` : `Native tracks are falling behind (${h.gaps} gaps in 2 s) at the safest buffer. Freeze a few tracks, or turn off Native tracks (beta) for this session.`, 9000);
+    // a longer pipe is the fix: take one more block now (one click beats steady crackle), up to two on top of Auto
+    if (NE_BURST.extra < 2 && !NE.lagForce) { NE_BURST.extra++; NT_HEALTH.bad = 0; neLagApply(neLagWant()); toast(`Native tracks were falling behind, so the plug-in buffer went up to ${NE.lag} blocks (${(NE.lag * 128 / ctx.sampleRate * 1000).toFixed(1)} ms, compensated).`, 6000); return; }
+    NT_HEALTH.told = true;
+    toast(`Native tracks are falling behind (${h.gaps} gaps in 2 s) even with a longer buffer. Freeze a few tracks, or turn off Native tracks (beta) for this session.`, 9000);
   }
 }, 2000);
