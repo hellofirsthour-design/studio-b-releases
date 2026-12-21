@@ -1,8 +1,8 @@
 {
- "version": "0.2.85",
+ "version": "0.2.86",
  "shell": 4,
- "date": "2026-12-21T15:57:10.495Z",
- "notes": "Pipe length follows Chromium's render bursts (auto plug-in buffer)",
+ "date": "2026-12-21T16:02:09.111Z",
+ "notes": "Count blocks gw-out drops; stress test fails a level on drops or a fast clock",
  "files": [
   {
    "path": "css/base.css",
@@ -66,8 +66,8 @@
   },
   {
    "path": "js/core.js",
-   "size": 26866,
-   "sha256": "90dc9514e9001924235dbedcba3b1bbed1c8ab5d9efba3a41232970efd185a32"
+   "size": 26905,
+   "sha256": "27bf651ac107ed94e58b0b24ec06a2b1dcd84ac21e966201fb325f3003bcca70"
   },
   {
    "path": "js/devices.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "989661c0157a9f7602dc0291605780b5b3456caeb1626d6727f38d830ccba608"
+   "sha256": "c6a8761a63bc64b1e6d288452151253e541da5512a4ca0bbc0538ead2f8c3e30"
   }
  ]
 }
