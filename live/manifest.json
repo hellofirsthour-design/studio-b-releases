@@ -1,8 +1,8 @@
 {
- "version": "0.2.90",
+ "version": "0.2.91",
  "shell": 4,
- "date": "2026-12-21T16:47:38.189Z",
- "notes": "Exports use a short fixed pipe; burst readings skip startup, exports and hidden windows",
+ "date": "2026-12-21T17:00:13.640Z",
+ "notes": "Notes: exports use their own short pipe",
  "files": [
   {
    "path": "css/base.css",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "f02d7df098f555bd5b418cabeb48ccbae1b384e47e3197f9cb14e6c950d6eeb5"
+   "sha256": "df53c4bd99cf6459da5c25cf22187ae37f409e55a44fd65d68b3750c979991fd"
   }
  ]
 }
