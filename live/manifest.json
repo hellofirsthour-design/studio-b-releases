@@ -1,8 +1,8 @@
 {
- "version": "0.2.89",
+ "version": "0.2.90",
  "shell": 4,
- "date": "2026-12-21T16:21:33.380Z",
- "notes": "Auto pipe length only grows, and starts from the reported latency rounded up",
+ "date": "2026-12-21T16:47:38.189Z",
+ "notes": "Exports use a short fixed pipe; burst readings skip startup, exports and hidden windows",
  "files": [
   {
    "path": "css/base.css",
@@ -136,8 +136,8 @@
   },
   {
    "path": "js/io.js",
-   "size": 47930,
-   "sha256": "70ac17d968c1f4f96dfa26342ab5b77ee3c36ad4b56fe597fb8cb1a5bf94ada1"
+   "size": 48237,
+   "sha256": "1e3e0ea9cc0b0eae0319765ca566ccea311e3b015bb25107bbddc6eea0c7a5eb"
   },
   {
    "path": "js/look.js",
@@ -171,8 +171,8 @@
   },
   {
    "path": "js/native.js",
-   "size": 19435,
-   "sha256": "ce62472ba82594e0e178a3cc5c05f6c3b1c7e5a5a69d10f3d5b77080c4824d51"
+   "size": 19779,
+   "sha256": "749a9f82f90566358d39818fc53975ca8bb0580844ab577bcae7e38acd03ca89"
   },
   {
    "path": "js/nativetrack.js",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "f8e61f6003ed4b7f8ed89d078c28d2a83459437f454d9039ec1bb262f40b4b72"
+   "sha256": "f02d7df098f555bd5b418cabeb48ccbae1b384e47e3197f9cb14e6c950d6eeb5"
   }
  ]
 }
