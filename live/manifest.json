@@ -1,8 +1,8 @@
 {
- "version": "0.2.92",
+ "version": "0.2.93",
  "shell": 4,
- "date": "2026-12-22T18:45:52.532Z",
- "notes": "Native mixer, engine side: track strip, mixer slot with stems, bridge note copy (layout 8)",
+ "date": "2026-12-22T19:11:02.784Z",
+ "notes": "Native mixer, page side: native tracks mixed in the engine",
  "files": [
   {
    "path": "css/base.css",
@@ -36,8 +36,8 @@
   },
   {
    "path": "index.html",
-   "size": 24943,
-   "sha256": "8deb64fd473db7c3acd9aecebbf8cbd74cce4887d103d8dfc85f9652c1ca9d55"
+   "size": 24983,
+   "sha256": "2a95ee00689c9e2624194fdf86f1c385de1d022b3f52cbd2ac27bfe5458ebabd"
   },
   {
    "path": "js/arrange.js",
@@ -66,8 +66,8 @@
   },
   {
    "path": "js/core.js",
-   "size": 26905,
-   "sha256": "27bf651ac107ed94e58b0b24ec06a2b1dcd84ac21e966201fb325f3003bcca70"
+   "size": 29796,
+   "sha256": "e75df62d28bc129852e8b16668db4fe4dbdabffdb71f5b5e02426fc6f585ba79"
   },
   {
    "path": "js/devices.js",
@@ -96,8 +96,8 @@
   },
   {
    "path": "js/engine.js",
-   "size": 63393,
-   "sha256": "eef846452ccba66c8e1047c59cf16aa0667ecdb498b5b87f627ccfee23cb0eb2"
+   "size": 64084,
+   "sha256": "ce13a511c259fadd187176d910a96f670ef5086f8e69cf5b5791aea7a7c7497a"
   },
   {
    "path": "js/features.js",
@@ -136,8 +136,8 @@
   },
   {
    "path": "js/io.js",
-   "size": 48237,
-   "sha256": "1e3e0ea9cc0b0eae0319765ca566ccea311e3b015bb25107bbddc6eea0c7a5eb"
+   "size": 48353,
+   "sha256": "b6078f993eddd7045ca1e845ce534aab27f02ecff9ac79189eb00faa0c92cef4"
   },
   {
    "path": "js/look.js",
@@ -146,8 +146,8 @@
   },
   {
    "path": "js/main.js",
-   "size": 39322,
-   "sha256": "7c42a969a80a4347ad731ba378c374a4ed284400bfb80583aac6f019bdf9c3fc"
+   "size": 39353,
+   "sha256": "48010b9b80f1ba347fc22320a6a2b5f7abae3d92bf2827d41cb7e1bd8d15d1bd"
   },
   {
    "path": "js/mapping.js",
@@ -171,13 +171,18 @@
   },
   {
    "path": "js/native.js",
-   "size": 19779,
-   "sha256": "749a9f82f90566358d39818fc53975ca8bb0580844ab577bcae7e38acd03ca89"
+   "size": 19852,
+   "sha256": "de0f089f62ecfd24907a7a022dfffa86a8707ff46c87d93fa7c2df9194365ec7"
+  },
+  {
+   "path": "js/nativemix.js",
+   "size": 11333,
+   "sha256": "0a59ccae428910bc83540ab4ddd0dbaab63dccf5da31e0a336c3c65e5a533ce0"
   },
   {
    "path": "js/nativetrack.js",
-   "size": 29715,
-   "sha256": "b8e703e24d09e06a190bfeb634dff51f01db981c4c956d200acdccd1b5735419"
+   "size": 30263,
+   "sha256": "20e5966414cf2bff459a8f62a535507f6c6a45c9d8a8a46a4fe1eaa4a191e7ff"
   },
   {
    "path": "js/packs-data.js",
@@ -196,8 +201,8 @@
   },
   {
    "path": "js/prefs.js",
-   "size": 31135,
-   "sha256": "96feaa3f9659c314fc5c14a4f047aa032580ca45531754adc4204b2d4933d0c7"
+   "size": 31684,
+   "sha256": "57eb9e4940eda10374d4e7b336414670ff15dbf81b9b2b3f47487689a6207cfe"
   },
   {
    "path": "js/racks.js",
@@ -262,7 +267,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "70614dc724f189775228fec3004a407cd682974c4f7b75567a5e631b08402477"
+   "sha256": "730096d267475b0edee8e2a189b4a3d30a5e4af5f162f63b8988ae8a7b4fdd0d"
   }
  ]
 }

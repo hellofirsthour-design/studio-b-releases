@@ -42,18 +42,20 @@ const NE = { avail: null, on: false, L: null, sab: null, I: null, worker: null, 
    the usual burst. Settings → Plug-in buffer can ask for more (never less), and lasting gaps add one more block. */
 const NE_BURST = { hist: [], extra: 0 };
 function neBurstBlocks(q) {
-  const h = NE_BURST.hist; if (!h.length) return Math.max(1, Math.round((LIVE_CTX.baseLatency || 0.01) * LIVE_CTX.sampleRate / 128));
+  const h = NE_BURST.hist; if (!h.length) return Math.max(1, Math.ceil((LIVE_CTX.baseLatency || 0.01) * LIVE_CTX.sampleRate / 128 - 0.05));   // before the first reading: the latency Chromium reports, rounded up
   const s = [...h].sort((a, b) => a - b); return Math.max(1, Math.round(s[Math.min(s.length - 1, Math.floor(s.length * q))] / 128));
 }
-const neLagAuto = () => Math.min(16, Math.max(2, neBurstBlocks(0.75) + 1));
+const neLagAuto = () => Math.min(9, Math.max(2, neBurstBlocks(0.75) + 1));
 const neLagWant = () => NE.lagForce || Math.min(16, Math.max(neLagAuto() + NE_BURST.extra, GP.plugLag >= 4 ? GP.plugLag : 0));
 function neLagApply(want) { if (want === NE.lag) return false; NE.lag = want; if (NE.on) { rebuildAll(); schedulePDC(); } return true; }
 function neBurst(frames) {   // one reading a second from gw-out: the widest burst in that second, in frames
-  const h = NE_BURST.hist; h.push(frames); if (h.length > 15) h.shift(); if (h.length < 4 || NE.lagForce) return;
-  // raise as soon as the usual burst outgrows the pipe; shrink only when even the widest recent burst fits a shorter one
-  const up = neLagWant(), down = Math.min(16, Math.max(neBurstBlocks(1) + 1 + NE_BURST.extra, GP.plugLag >= 4 ? GP.plugLag : 2));
-  const want = up > NE.lag ? up : down < NE.lag ? down : NE.lag;
-  if (want !== NE.lag && !T.playing && !T.busy && !isOffline()) neLagApply(want);   // a rebuild clicks: only while stopped
+  if (T.busy || isOffline() || document.hidden) return;   // an export or a hidden window stalls the live audio: those pauses aren't bursts
+  if (performance.now() - (NE_BURST.t0 || 0) < 5000) return;   // the first seconds after the engine starts are its own startup, not the system's rhythm
+  const h = NE_BURST.hist; h.push(Math.min(frames, 8 * 128)); if (h.length > 15) h.shift(); if (h.length < 8 || NE.lagForce) return;
+  // only ever grow: a change rebuilds every native track (a click, and notes held right then stop), and a shorter pipe
+  // saves a millisecond or two. The first estimate matches the readings on the machines measured, so usually nothing changes.
+  const want = neLagWant();
+  if (want > NE.lag && !T.playing && !T.busy && !isOffline()) neLagApply(want);
 }
 const neSlotBase = slot => NE.L.header + 2 * NE.L.ring * NE.L.maxCh + slot * NE.L.slotWords;
 async function neInit() {
@@ -84,7 +86,7 @@ async function neStart() {
   const opt = { sab: NE.sab, ring: NE.L.ring, header: NE.L.header, maxCh: NE.L.maxCh };
   neRetire();   // the previous device's nodes must stop writing into the shared buffer, or the device hears them all at once
   NE.outNode = new AudioWorkletNode(LIVE_CTX, 'gw-out', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: r.outputs, channelCountMode: 'explicit', channelInterpretation: 'discrete', processorOptions: opt });
-  NE.outNode.port.onmessage = e => { if (e.data && e.data.burst != null) neBurst(e.data.burst); };
+  NE_BURST.t0 = performance.now(); NE.outNode.port.onmessage = e => { if (e.data && e.data.burst != null) neBurst(e.data.burst); };
   NE.keep = NE.keep || LIVE_CTX.createGain(); NE.keep.gain.value = 0; NE.outNode.connect(NE.keep); NE.keep.connect(LIVE_CTX.destination);   // keeps the worklet running
   NE.inNode = r.inputs ? new AudioWorkletNode(LIVE_CTX, 'gw-in', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [r.inputs], processorOptions: opt }) : null;
   if (NE.inNode) NE.inNode.connect(NE.keep);
@@ -146,9 +148,9 @@ function neProjectPlugins() {
   allBuses().forEach(b => { walk(b.devices); if (b.inst && b.inst.type === 'plugin' && b.inst.ref) out.push({ id: 'inst:' + b.id, holder: b.inst, ref: b.inst.ref }); });
   return out;
 }
-function neSyncProject() { if (!NE.on) return; const want = neProjectPlugins(), ids = new Set(want.map(x => x.id)); [...NE.slots.keys()].forEach(id => { if (!ids.has(id) && !id.startsWith('nt:') && !id.startsWith('nx:')) neFree(id); }); ntSyncSlots(); want.forEach(x => { const s = NE.slots.get(x.id); if (!s) neLoad(x.id, x.ref, x.holder.state, () => { rebuildAll(); ui.detail(); }); }); }
+function neSyncProject() { if (!NE.on) return; const want = neProjectPlugins(), ids = new Set(want.map(x => x.id)); [...NE.slots.keys()].forEach(id => { if (!ids.has(id) && !id.startsWith('nt:') && !id.startsWith('nx:') && !id.startsWith('nm:')) neFree(id); }); ntSyncSlots(); want.forEach(x => { const s = NE.slots.get(x.id); if (!s) neLoad(x.id, x.ref, x.holder.state, () => { rebuildAll(); ui.detail(); }); }); }
 async function neRenderBegin() { if (!NE.on) return; for (const s of NE.slots.values()) { const b = neSlotBase(s.slot); Atomics.store(NE.I, b + 9, Atomics.load(NE.I, b + 8)); NE.worker.postMessage({ type: 'reset', slot: s.slot }); await NATIVE.engine.reset(s.slot); } }
-async function neRenderEnd() { await neRenderBegin(); RT.forEach(r => { if (r.inst && r.inst.native) r.inst.rate(); if (r.nx) r.nx.rate(); }); }   // native tracks go back to the live rate
+async function neRenderEnd() { await neRenderBegin(); RT.forEach(r => { if (r.inst && r.inst.native) r.inst.rate(); if (r.nx) r.nx.rate(); }); if (typeof nmResend === 'function') nmResend(); }   // native tracks go back to the live rate
 
 /* ---------- the catalog of scanned plug-ins ---------- */
 const nePlugins = () => [...(NE.catalog.vst3 || []), ...(NE.catalog.au || [])];

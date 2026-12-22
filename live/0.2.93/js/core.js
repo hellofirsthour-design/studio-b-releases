@@ -336,6 +336,38 @@ class GWPlug extends AudioWorkletProcessor {  // one plug-in slot: send each blo
   }
 }
 registerProcessor('gw-plug', GWPlug);
+// Phase 6: the engine's mixer. Asks the mix slot for each block (it runs every native track the mixer holds) and plays
+// the stems it made: output k comes from stem slot k (0 is the mix slot itself), each into the bus it feeds.
+class GWMix extends AudioWorkletProcessor {
+  constructor(o) {
+    super(); const q = o.processorOptions; this.I = new Int32Array(q.sab); this.F = new Float32Array(q.sab); this.nb = q.slotBlocks; this.bw = q.blockWords; this.lag = q.lag; this.offline = q.offline;
+    this.st = q.stems.map(b => ({ b, res: b + q.slotHeader + 4 * q.evCap + this.nb * this.bw, q: [] })); this.req = this.st[0].b + q.slotHeader + 4 * q.evCap; this.restart();
+    this.port.onmessage = e => { if (e.data === 'stop') this.dead = true; else if (e.data === 'who') this.port.postMessage({ seq: this.seq, gaps: this.gaps | 0, stems: this.st.length }); };
+  }
+  restart() { this.seq = this.seq0 = (this.offline ? 1 << 30 : 0) + Math.floor(currentFrame / 128); }
+  pull(want) {
+    const I = this.I, F = this.F;
+    for (const s of this.st) { let rw = Atomics.load(I, s.b + 2) >>> 0, rr = Atomics.load(I, s.b + 3) >>> 0;
+      while (rr !== rw) { const at = s.res + (rr & (this.nb - 1)) * this.bw, k = I[at + 3]; if (k >= want && k < this.seq) s.q.push([k, F.slice(at + 4, at + 132), F.slice(at + 132, at + 260)]); rr = (rr + 1) >>> 0; Atomics.store(I, s.b + 3, rr | 0); rw = Atomics.load(I, s.b + 2) >>> 0; } }
+  }
+  process(_, outputs) {
+    if (this.dead) return false;
+    const I = this.I, b = this.st[0].b;
+    if (!Atomics.load(I, b + 4) || (Atomics.load(I, b + 5) | 0) !== (this.offline ? 1 : 0)) { for (const o of outputs) for (const c of o) c.fill(0); return true; }
+    const w = Atomics.load(I, b) >>> 0, r = Atomics.load(I, b + 1) >>> 0;
+    if (((w - r) >>> 0) < this.nb) { const at = this.req + (w & (this.nb - 1)) * this.bw, fr = currentFrame; I[at] = fr % 4294967296 | 0; I[at + 1] = Math.floor(fr / 4294967296); I[at + 2] = 128 | 0x20000; I[at + 3] = this.seq; I[at + 260] = 0; Atomics.store(I, b, (w + 1) | 0); }
+    const want = this.seq - this.lag; this.seq++;
+    this.pull(want);
+    const has = s => s.q.some(x => x[0] >= want);
+    if (this.offline && want >= this.seq0 && !this.stalled) { const t0 = Date.now(); let n = 0; while (!this.st.every(has)) { this.pull(want); if ((++n & 1023) === 0 && Date.now() - t0 > 1500) { this.stalled = true; break; } } }
+    let miss = false;
+    this.st.forEach((s, k) => { const o = outputs[k] || []; while (s.q.length && s.q[0][0] < want) s.q.shift();
+      if (want >= this.seq0 && s.q.length && s.q[0][0] === want) { const [, l, rr] = s.q.shift(); if (o[0]) o[0].set(l); if (o[1]) o[1].set(rr); } else { for (const c of o) c.fill(0); if (k === 0) miss = true; } });
+    if (miss && want >= this.seq0) { Atomics.add(I, b + 7, 1); this.gaps = (this.gaps | 0) + 1; }
+    return true;
+  }
+}
+registerProcessor('gw-mix', GWMix);
 `;
 let WORKLET_URL = null;
 const WORKLET_DONE = new WeakSet();
