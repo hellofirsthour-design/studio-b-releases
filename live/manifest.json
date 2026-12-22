@@ -1,8 +1,8 @@
 {
- "version": "0.2.93",
+ "version": "0.2.94",
  "shell": 4,
- "date": "2026-12-22T19:11:02.784Z",
- "notes": "Native mixer, page side: native tracks mixed in the engine",
+ "date": "2026-12-22T21:41:32.881Z",
+ "notes": "Native mixer: fix engine hang and export bleed, analyser-shaped meters",
  "files": [
   {
    "path": "css/base.css",
@@ -136,8 +136,8 @@
   },
   {
    "path": "js/io.js",
-   "size": 48353,
-   "sha256": "b6078f993eddd7045ca1e845ce534aab27f02ecff9ac79189eb00faa0c92cef4"
+   "size": 48455,
+   "sha256": "c9d641c6adf37f811417091c5594526bc8977d52609cf494d52f2473b7705a7d"
   },
   {
    "path": "js/look.js",
@@ -171,13 +171,13 @@
   },
   {
    "path": "js/native.js",
-   "size": 19852,
-   "sha256": "de0f089f62ecfd24907a7a022dfffa86a8707ff46c87d93fa7c2df9194365ec7"
+   "size": 19950,
+   "sha256": "a8b432ef0971fde0630c43d2984d80b452de3be7e467bf2f2f827f67d8d5c7f1"
   },
   {
    "path": "js/nativemix.js",
-   "size": 11333,
-   "sha256": "0a59ccae428910bc83540ab4ddd0dbaab63dccf5da31e0a336c3c65e5a533ce0"
+   "size": 11895,
+   "sha256": "02c3820f6da3ac02d07e7353c69d58300b9324173c6744d18be2e97ce8113c8e"
   },
   {
    "path": "js/nativetrack.js",
@@ -267,7 +267,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "730096d267475b0edee8e2a189b4a3d30a5e4af5f162f63b8988ae8a7b4fdd0d"
+   "sha256": "76df32bfd1d874e430ae37032a746bc76f00e9884b63405fbd816bee4f4b4226"
   }
  ]
 }

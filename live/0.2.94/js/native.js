@@ -45,11 +45,13 @@ function neBurstBlocks(q) {
   const h = NE_BURST.hist; if (!h.length) return Math.max(1, Math.ceil((LIVE_CTX.baseLatency || 0.01) * LIVE_CTX.sampleRate / 128 - 0.05));   // before the first reading: the latency Chromium reports, rounded up
   const s = [...h].sort((a, b) => a - b); return Math.max(1, Math.round(s[Math.min(s.length - 1, Math.floor(s.length * q))] / 128));
 }
-const neLagAuto = () => Math.min(16, Math.max(2, neBurstBlocks(0.75) + 1));
+const neLagAuto = () => Math.min(9, Math.max(2, neBurstBlocks(0.75) + 1));
 const neLagWant = () => NE.lagForce || Math.min(16, Math.max(neLagAuto() + NE_BURST.extra, GP.plugLag >= 4 ? GP.plugLag : 0));
 function neLagApply(want) { if (want === NE.lag) return false; NE.lag = want; if (NE.on) { rebuildAll(); schedulePDC(); } return true; }
 function neBurst(frames) {   // one reading a second from gw-out: the widest burst in that second, in frames
-  const h = NE_BURST.hist; h.push(frames); if (h.length > 15) h.shift(); if (h.length < 4 || NE.lagForce) return;
+  if (T.busy || isOffline() || document.hidden) return;   // an export or a hidden window stalls the live audio: those pauses aren't bursts
+  if (performance.now() - (NE_BURST.t0 || 0) < 5000) return;   // the first seconds after the engine starts are its own startup, not the system's rhythm
+  const h = NE_BURST.hist; h.push(Math.min(frames, 8 * 128)); if (h.length > 15) h.shift(); if (h.length < 8 || NE.lagForce) return;
   // only ever grow: a change rebuilds every native track (a click, and notes held right then stop), and a shorter pipe
   // saves a millisecond or two. The first estimate matches the readings on the machines measured, so usually nothing changes.
   const want = neLagWant();
@@ -84,7 +86,7 @@ async function neStart() {
   const opt = { sab: NE.sab, ring: NE.L.ring, header: NE.L.header, maxCh: NE.L.maxCh };
   neRetire();   // the previous device's nodes must stop writing into the shared buffer, or the device hears them all at once
   NE.outNode = new AudioWorkletNode(LIVE_CTX, 'gw-out', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: r.outputs, channelCountMode: 'explicit', channelInterpretation: 'discrete', processorOptions: opt });
-  NE.outNode.port.onmessage = e => { if (e.data && e.data.burst != null) neBurst(e.data.burst); };
+  NE_BURST.t0 = performance.now(); NE.outNode.port.onmessage = e => { if (e.data && e.data.burst != null) neBurst(e.data.burst); };
   NE.keep = NE.keep || LIVE_CTX.createGain(); NE.keep.gain.value = 0; NE.outNode.connect(NE.keep); NE.keep.connect(LIVE_CTX.destination);   // keeps the worklet running
   NE.inNode = r.inputs ? new AudioWorkletNode(LIVE_CTX, 'gw-in', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [r.inputs], processorOptions: opt }) : null;
   if (NE.inNode) NE.inNode.connect(NE.keep);
@@ -121,7 +123,7 @@ function neAlloc(id) { let s = NE.slots.get(id); if (!s) { const slot = NE.free.
 function neLoad(id, ref, state, onReady) {
   const s = neAlloc(id); if (!s) { toast(`Studio B can run up to ${NE.L.slots || 64} plug-ins and native tracks at once`); return null; }
   if (s.loading && s.refKey === ref.format + ref.uid) return s;
-  s.refKey = ref.format + ref.uid; s.ready = false; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0);
+  s.refKey = ref.format + ref.uid; s.ready = false; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0); Atomics.store(NE.I, neSlotBase(s.slot) + 19, 0);
   s.loading = NATIVE.engine.load(s.slot, ref, state || null, LIVE_CTX.sampleRate).then(r => {
     s.info = r; if (!r.ok) { toast(`${ref.name || 'Plug-in'}: ${r.error}`, 6000); return; }
     NE.worker.postMessage({ type: 'reset', slot: s.slot }); Atomics.store(NE.I, neSlotBase(s.slot) + 4, 1); s.ready = true;
@@ -129,7 +131,7 @@ function neLoad(id, ref, state, onReady) {
   });
   return s;
 }
-function neFree(id) { const s = NE.slots.get(id); if (!s) return; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0); NATIVE.engine.unload(s.slot); NE.slots.delete(id); NE.free.push(s.slot); }
+function neFree(id) { const s = NE.slots.get(id); if (!s) return; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0); Atomics.store(NE.I, neSlotBase(s.slot) + 19, 0); NATIVE.engine.unload(s.slot); NE.slots.delete(id); NE.free.push(s.slot); }
 function neEvent(slot, frame, st, d1, d2) { // into the slot's event ring; its worklet places it in the right block
   const b = neSlotBase(slot), I = NE.I, cap = NE.L.evCap, w = Atomics.load(I, b + 8) >>> 0, r = Atomics.load(I, b + 9) >>> 0; if (((w - r) >>> 0) >= cap) return;
   const e = b + NE.L.slotHeader + (w & (cap - 1)) * 4; frame = Math.max(0, Math.round(frame)); I[e] = frame % 4294967296 | 0; I[e + 1] = Math.floor(frame / 4294967296); I[e + 2] = (st & 255) | ((d1 & 255) << 8) | ((d2 & 255) << 16);
@@ -146,9 +148,9 @@ function neProjectPlugins() {
   allBuses().forEach(b => { walk(b.devices); if (b.inst && b.inst.type === 'plugin' && b.inst.ref) out.push({ id: 'inst:' + b.id, holder: b.inst, ref: b.inst.ref }); });
   return out;
 }
-function neSyncProject() { if (!NE.on) return; const want = neProjectPlugins(), ids = new Set(want.map(x => x.id)); [...NE.slots.keys()].forEach(id => { if (!ids.has(id) && !id.startsWith('nt:') && !id.startsWith('nx:')) neFree(id); }); ntSyncSlots(); want.forEach(x => { const s = NE.slots.get(x.id); if (!s) neLoad(x.id, x.ref, x.holder.state, () => { rebuildAll(); ui.detail(); }); }); }
+function neSyncProject() { if (!NE.on) return; const want = neProjectPlugins(), ids = new Set(want.map(x => x.id)); [...NE.slots.keys()].forEach(id => { if (!ids.has(id) && !id.startsWith('nt:') && !id.startsWith('nx:') && !id.startsWith('nm:')) neFree(id); }); ntSyncSlots(); want.forEach(x => { const s = NE.slots.get(x.id); if (!s) neLoad(x.id, x.ref, x.holder.state, () => { rebuildAll(); ui.detail(); }); }); }
 async function neRenderBegin() { if (!NE.on) return; for (const s of NE.slots.values()) { const b = neSlotBase(s.slot); Atomics.store(NE.I, b + 9, Atomics.load(NE.I, b + 8)); NE.worker.postMessage({ type: 'reset', slot: s.slot }); await NATIVE.engine.reset(s.slot); } }
-async function neRenderEnd() { await neRenderBegin(); RT.forEach(r => { if (r.inst && r.inst.native) r.inst.rate(); if (r.nx) r.nx.rate(); }); }   // native tracks go back to the live rate
+async function neRenderEnd() { await neRenderBegin(); RT.forEach(r => { if (r.inst && r.inst.native) r.inst.rate(); if (r.nx) r.nx.rate(); }); if (typeof nmResend === 'function') nmResend(); }   // native tracks go back to the live rate
 
 /* ---------- the catalog of scanned plug-ins ---------- */
 const nePlugins = () => [...(NE.catalog.vst3 || []), ...(NE.catalog.au || [])];

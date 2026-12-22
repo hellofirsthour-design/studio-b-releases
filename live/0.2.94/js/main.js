@@ -6,7 +6,7 @@ let CLIPBOARD = null;
 /* ---------- meters & lights ---------- */
 const tbuf = new Float32Array(2048);
 const PEAK_BUFS = new Map();
-function readPeak(an) { const n = an.fftSize; let b = PEAK_BUFS.get(n); if (!b) PEAK_BUFS.set(n, (b = new Float32Array(n))); an.getFloatTimeDomainData(b); let m = 0; for (let i = 0; i < n; i++) { const v = b[i] < 0 ? -b[i] : b[i]; if (v > m) m = v; } return m; }
+function readPeak(an) { if (an.peak) return an.peak(); const n = an.fftSize; let b = PEAK_BUFS.get(n); if (!b) PEAK_BUFS.set(n, (b = new Float32Array(n))); an.getFloatTimeDomainData(b); let m = 0; for (let i = 0; i < n; i++) { const v = b[i] < 0 ? -b[i] : b[i]; if (v > m) m = v; } return m; }
 // Meters. The level comes from the channel's analysers, 4096 samples wide, so consecutive screen frames overlap and no sample is
 // missed; `src` is an AnalyserNode, a peak number, or null for no new data this frame. Position follows the fader's dB scale (0 dB sits where the
 // fader's 0 mark is), the colour is fixed to the level (green, yellow from -12 dB, orange from -3, red over 0 dBFS), and the
