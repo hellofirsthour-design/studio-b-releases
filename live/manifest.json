@@ -1,8 +1,8 @@
 {
- "version": "0.2.91",
+ "version": "0.2.92",
  "shell": 4,
- "date": "2026-12-21T17:00:13.640Z",
- "notes": "Notes: exports use their own short pipe",
+ "date": "2026-12-22T18:45:52.532Z",
+ "notes": "Native mixer, engine side: track strip, mixer slot with stems, bridge note copy (layout 8)",
  "files": [
   {
    "path": "css/base.css",
@@ -262,7 +262,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "df53c4bd99cf6459da5c25cf22187ae37f409e55a44fd65d68b3750c979991fd"
+   "sha256": "70614dc724f189775228fec3004a407cd682974c4f7b75567a5e631b08402477"
   }
  ]
 }

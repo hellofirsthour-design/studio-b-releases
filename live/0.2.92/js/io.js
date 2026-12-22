@@ -89,6 +89,9 @@ async function renderRangeOnce(from, to, { sr = 48000, tail = 2, onProgress, onl
   T.renderGaps = null; const g0 = NE.on ? ntRenderGaps() : 0;
   const live = ctx; setCtx(off); await loadWorklets(off);
   const saved = { anchorTime: T.anchorTime, anchorPos: T.anchorPos }, loopWas = S.loop.on;
+  // an export waits for every native block, so it needs no margin for Chromium's live bursts: a short fixed pipe keeps
+  // the notes that go out early (lag blocks) inside the render's 0.02 s lead-in, whatever the live pipe is set to
+  const lagWas = NE.lag; NE.lag = Math.min(NE.lag, 3);
   try {
     buildMaster(); rebuildAll();
     T.render = only || prefader ? { only, prefader } : null;
@@ -102,7 +105,7 @@ async function renderRangeOnce(from, to, { sr = 48000, tail = 2, onProgress, onl
     }
     return mainBuffer(await off.startRendering());
   } finally {
-    S.loop.on = loopWas; T.render = null; T.playing = false; T.srcs = []; setCtx(live); Object.assign(T, saved);
+    NE.lag = lagWas; S.loop.on = loopWas; T.render = null; T.playing = false; T.srcs = []; setCtx(live); Object.assign(T, saved);
     if (NE.on) { T.renderGaps = { n: ntRenderSlots().length, gaps: ntRenderGaps() - g0 }; NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 0)); await neRenderEnd(); }
     buildMaster(); rebuildAll(); applyAllMix(); releaseOffline(off); fr.remove(); T.busy = false; document.body.classList.remove('busy');
   }
