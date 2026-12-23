@@ -1,8 +1,8 @@
 {
- "version": "0.2.95",
+ "version": "0.2.96",
  "shell": 4,
- "date": "2026-12-23T14:15:59.724Z",
- "notes": "Plug-ins run at the export's sample rate",
+ "date": "2026-12-23T15:01:51.298Z",
+ "notes": "Native kits and samplers start notes between samples; exports tested at 44.1 and 96 kHz",
  "files": [
   {
    "path": "css/base.css",
@@ -181,8 +181,8 @@
   },
   {
    "path": "js/nativetrack.js",
-   "size": 30263,
-   "sha256": "20e5966414cf2bff459a8f62a535507f6c6a45c9d8a8a46a4fe1eaa4a191e7ff"
+   "size": 30596,
+   "sha256": "b8b4469680e63893bf9b2296de6539eb4ebd1ddae4a6080012e8a52bf3856aaa"
   },
   {
    "path": "js/packs-data.js",
@@ -267,7 +267,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "d0896aa18be6adea14df0fbc3ae073f438e0223abd1689867b3624502476799c"
+   "sha256": "1c17e2130450e5545c0a133c38d6091de2890e0ec112954d2e85a0b62cea3e66"
   }
  ]
 }

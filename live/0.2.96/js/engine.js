@@ -85,12 +85,17 @@ function routeOut(b) {
 // a bus's meters go back to the pool once nothing feeds them (r.mute feeds r.an and r.split)
 function freeBusMeters(r) { try { r.mute.disconnect(); r.split.disconnect(); } catch (e) { } [r.an, r.anL, r.anR].forEach(freeAnalyser); }
 function buildBus(b, kind) {
+  if (kind !== 'return' && b.kind === 'midi' && typeof nmBuildStrip === 'function') {   // the engine's mixer runs this track's strip
+    const inst = makeInstrument(b);
+    if (inst.mixed && inst.slot != null) { const r = { kind, inst }; nmBuildStrip(b, r); RT.set(b.id, r); routeOut(b); r.frz = ctx.createGain(); r.frz.connect(r.pre); rewire(b); applyMix(b); return r; }
+    b._inst = inst;   // made already: the Web Audio strip below takes it
+  }
   const r = { fader: ctx.createGain(), pan: ctx.createStereoPanner(), dly: ctx.createDelay(2), mute: ctx.createGain(), an: poolAnalyser(isOffline() ? 32 : 4096), pre: ctx.createGain(), preMute: ctx.createGain(), kind };
   r.pre.connect(r.fader); r.fader.connect(r.pan); r.pan.connect(r.dly); r.dly.connect(r.mute); r.mute.connect(r.an); r.pre.connect(r.preMute);
   RT.set(b.id, r); routeOut(b);
   r.split = ctx.createChannelSplitter(2); r.anL = poolAnalyser(isOffline() ? 32 : 4096); r.anR = poolAnalyser(isOffline() ? 32 : 4096); r.mute.connect(r.split); r.split.connect(r.anL, 0); r.split.connect(r.anR, 1);
   if (kind === 'return' || b.kind === 'group') r.in = ctx.createGain();
-  else if (b.kind === 'midi') { r.inst = makeInstrument(b); r.in = r.inst.out; }
+  else if (b.kind === 'midi') { r.inst = b._inst || makeInstrument(b); delete b._inst; r.in = r.inst.out; }
   else { r.in = ctx.createGain(); r.mon = ctx.createGain(); r.mon.gain.value = 0; r.mon.connect(r.in); }
   if (kind !== 'return') {
     r.sends = S.returns.map((ret, i) => { const g = ctx.createGain(); g.gain.value = 0; (sendPre(b, i) ? r.preMute : r.mute).connect(g); const rr = RT.get(ret.id); if (rr) g.connect(rr.in); return g; });
@@ -106,7 +111,7 @@ function wireSidechains() {
     if (r.scSrc) { try { r.scSrc.disconnect(r.sc); } catch (e) { } r.scSrc = null; }
     const src = d.p.sc && RT.get(d.p.sc); if (src) { src.mute.connect(r.sc, 0, 1); r.scSrc = src.mute; } }));
 }
-function rewire(b) { if (!isOffline()) schedulePDC(); if (NE.on && !isOffline()) setTimeout(neSyncProject, 0); if (b && b._rack) return rackRebuild(b._rack); if (b === S.master) return rewireMaster(); const r = RT.get(b.id); if (!r) return; if (b.frozen) { try { r.in.disconnect(); } catch (e) { } b.devices.forEach(d => { const x = DEV_RT.get(d.id); if (x) try { x.output.disconnect(); } catch (e) { } }); if (r.inst) r.inst.allOff(ctx.currentTime); if (r.nx) { r.nx.dispose(); r.nx = null; } return; } chain(r.in, b.devices, r.pre, (typeof ntInsertFor !== 'undefined' && (b.kind === 'audio' || b.kind === 'midi') && ntInsertFor(b, r)) || r.inst); }
+function rewire(b) { if (!isOffline()) { schedulePDC(); if (typeof nmRefreshSoon === 'function' && b && b.kind === 'midi' && S.tracks.includes(b)) nmRefreshSoon(b); } if (NE.on && !isOffline()) setTimeout(neSyncProject, 0); if (b && b._rack) return rackRebuild(b._rack); if (b === S.master) return rewireMaster(); const r = RT.get(b.id); if (!r) return; if (b.frozen) { try { r.in.disconnect(); } catch (e) { } b.devices.forEach(d => { const x = DEV_RT.get(d.id); if (x) try { x.output.disconnect(); } catch (e) { } }); if (r.inst) r.inst.allOff(ctx.currentTime); if (r.nx) { r.nx.dispose(); r.nx = null; } return; } chain(r.in, b.devices, r.pre, (typeof ntInsertFor !== 'undefined' && (b.kind === 'audio' || b.kind === 'midi') && ntInsertFor(b, r)) || r.inst); }
 const anySolo = () => S.tracks.some(t => t.solo) || (S.vcas || []).some(v => v.solo && vcaMembers(v).length);
 /* VCAs, as in Pro Tools: a fader with no audio of its own. Its level scales every member's fader, and its mute and solo
    mute and solo the members. Mix groups link their members' faders (relative, in dB), mutes and solos. */
@@ -155,13 +160,14 @@ function rebuildAll() {
   S.returns.forEach(r => buildBus(r, 'return'));
   S.tracks.forEach(t => buildBus(t, 'track'));
   S.tracks.forEach(routeOut); connectInputs(); wireSidechains();
+  if (typeof nmSync === 'function') nmSync();
   if (!isOffline() && NE.on) { neSyncProject(); schedulePDC(); }
 }
 function removeBus(b) {
   const r = RT.get(b.id); if (!r) return; if (r.inst) { r.inst.allOff(ctx.currentTime); if (r.inst.dispose) r.inst.dispose(); } if (r.nx) { r.nx.dispose(); r.nx = null; }
   try { r.mute.disconnect(); } catch (e) { } freeBusMeters(r); METER.delete(b.id);
   b.devices.forEach(d => { const x = DEV_RT.get(d.id); if (x) { x.dispose(); DEV_RT.delete(d.id); } });
-  RT.delete(b.id);
+  RT.delete(b.id); if (r.nm && typeof nmDirty === 'function') nmDirty();
 }
 
 /* ---------- automation ---------- */
