@@ -65,7 +65,7 @@ class WaveSynth extends PolyBase {
     const ga = ctx.createGain(), gb = ctx.createGain(); ga.connect(lp); gb.connect(lp);
     const mix = pos => { const fr = pos * 4 - i0; return clamp(fr, 0, 1); };
     ga.gain.setValueAtTime(1 - mix(pos0), time); gb.gain.setValueAtTime(mix(pos0), time); ga.gain.setTargetAtTime(1 - mix(pos1), time + 0.001, p.posDecay / 3); gb.gain.setTargetAtTime(mix(pos1), time + 0.001, p.posDecay / 3);
-    for (let k = 0; k < n; k++) { const det = n > 1 ? (k / (n - 1) - 0.5) * p.spread : 0; [[i0, ga], [Math.min(4, i0 + 1), gb]].forEach(([fi, g]) => { const o = ctx.createOscillator(); o.setPeriodicWave(wavetable(p.table, fi)); o.frequency.value = f; o.detune.value = det; o.connect(g); srcs.push(o); mpeBend([o.frequency], time, dur, mpe, f); }); }
+    for (let k = 0; k < n; k++) { const det = n > 1 ? (k / (n - 1) - 0.5) * p.spread : 0; [[i0, ga], [Math.min(4, i0 + 1), gb]].forEach(([fi, g]) => { const o = ctx.createOscillator(); o.setPeriodicWave(wavetable(p.table, fi)); o.frequency.value = f; o.detune.value = det; mpeBend([o.frequency], time, dur, mpe, f); o.connect(g); srcs.push(o); mpeBend([o.frequency], time, dur, mpe, f); }); }
     lp.connect(amp); amp.connect(this.out); adsr(amp, time, p, vel, 0.5 / Math.sqrt(n)); srcs.forEach(s => s.start(time));
     return this.finish({ amp, srcs }, time, dur, rv);
   }

@@ -241,6 +241,7 @@ async function nativeAudioHtml() {
   return psec('Audio device') +
     prow('Audio engine', psel('pfEng', [['native', 'Native (recommended)'], ['web', 'Built-in (browser audio)']], 'native'), 'Native runs plug-ins, uses every channel of your interface and sets the buffer size') +
     (NE.L && NE.L.nativeTracks ? prow('Native tracks (beta)', ptog('pfNt', GP.nativeTracks === true), 'Runs Synth tracks inside the native engine, spread across every core, so far more of them play at once') : '') +
+    (NE.L && NE.L.nativeTracks >= 8 && GP.nativeTracks === true ? prow('Native mixer', ptog('pfNm', GP.nativeMix !== false), 'Native tracks whose devices all run natively are mixed in the engine too: fader, pan, sends and meters, without a Web Audio strip each. Turn off if a track sounds different, and tell us') : '') +
     prow('Driver type', psel('pfDrv', backends.map(b => [b.id, b.name]), cur)) +
     prow('Audio input device', psel('pfIn', [['', 'System default'], ['none', 'No device'], ...ins.map(x => [x.name, `${x.name} (${x.channels} in)`])], GP.inId === 'none' ? 'none' : (GP.inName || ''))) +
     prow('Audio output device', psel('pfOut', [['', 'System default'], ...outs.map(x => [x.name, `${x.name} (${x.channels} out)`])], GP.outName || '')) +
@@ -266,6 +267,7 @@ async function nativeAudioHtml() {
 function nativeAudioBind() {
   const reopen = async () => { showBusy('Opening the audio device…'); try { await neRestart(); } finally { showBusy(null); } showPrefs(); };
   $('#pfEng').onchange = async e => { GP.engine = e.target.value; saveGP(); if (GP.engine === 'web') { await neStop(); toast('Using the built-in engine. Plug-ins are paused.'); } showPrefs(); };
+  tog('pfNm', () => GP.nativeMix !== false, v => { GP.nativeMix = v; saveGP(); rebuildAll(); applyAllMix(); neSyncProject(); toast(v ? 'Native tracks are mixed in the engine' : 'Native tracks use the browser mixer again'); });
   tog('pfNt', () => GP.nativeTracks === true, v => { GP.nativeTracks = v; saveGP(); rebuildAll(); neSyncProject(); toast(v ? 'Synth tracks now run in the native engine' : 'Synth tracks run in the browser engine again'); });
   $('#pfDrv').onchange = e => { GP.driver = e.target.value; GP.outName = ''; GP.inName = ''; saveGP(); reopen(); };
   $('#pfIn').onchange = e => { if (e.target.value === 'none') GP.inId = 'none'; else { GP.inId = null; GP.inName = e.target.value; NE.wantIn = true; } saveGP(); reopen(); };

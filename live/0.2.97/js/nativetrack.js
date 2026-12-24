@@ -160,7 +160,7 @@ class NTDevHost {
     this.devs.forEach((d, k) => ntDevParams(d).forEach(([o, v]) => send(2000 + k * 100 + o, v)));
     if (this.devs.length < NT_MAX_DEV) send(2000 + this.devs.length * 100, 0);
   }
-  rate() { if (this.slot == null) return; const P = (i, v) => NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: i, value: v }); P(1000, this.sr); P(1001, NE.lag * 128); P(1002, this.insert ? 1 : 0); }
+  rate() { if (this.slot == null) return; const P = (i, v) => NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: i, value: v }); P(1000, this.sr); P(1001, NE.lag * 128); P(1002, this.insert ? 1 : 0); P(1006, this.mixed ? 1 : 0); }
   stopNode() { this.dead = true; this.devs.forEach(d => { const r = DEV_RT.get(d.id); if (r && r._ntOwner === this) r._ntOwner = null; }); this.devs = []; if (this.node) { this.node.port.postMessage('stop'); try { this.node.disconnect(); } catch (e) { } } }
 }
 
@@ -168,9 +168,13 @@ class NativeSynth extends NTDevHost {
   constructor(t) {
     super(t); this.held = new Map(); this._last = {}; this.kit = t.inst.type === 'drums'; this.poly = NT_POLY[t.inst.type] ? t.inst.type : null; this.smp = NT_SMP_CODE[t.inst.type] ? t.inst.type : null; this.stereo = this.kit;   // a kit is stereo (each pad has a pan)
     // once the slot is up, the track's current instrument sends everything (the track may have been rebuilt meanwhile)
-    const ready = () => { const cur = (RT.get(t.id) || {}).inst, o = cur instanceof NativeSynth && cur.t === t && !cur.dead ? cur : this; if (o.dead) return; o._last = {}; o._dl = {}; o._dk = []; o.rate(); o.update(); o.sendDevs(); };
+    const ready = () => { const cur = (RT.get(t.id) || {}).inst, o = cur instanceof NativeSynth && cur.t === t && !cur.dead ? cur : this; if (o.dead) return; o._last = {}; o._dl = {}; o._dk = []; o.rate(); o.update(); o.sendDevs(); if (o.mixed) nmResend(); };
     const id = ntId(t), s = neSlotOf(id) || neLoad(id, { format: 'native', uid: 'synth', name: 'Synth' }, null, ready);
     if (!s) return; this.slot = s.slot;
+    // the engine's mixer runs the strip too (nativemix.js): no worklet of its own, the mixer asks for its blocks
+    this.mixed = typeof nmWanted === 'function' && nmWanted(t);
+    if (NE.I) Atomics.store(NE.I, neSlotBase(s.slot) + 19, 0);   // its notes stay in the page's ring until the mixer takes the track
+    if (this.mixed) { this.rate(); this.update(); return; }
     this.node = new AudioWorkletNode(ctx, 'gw-plug', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { ...NE.L, sab: NE.sab, slotBase: neSlotBase(s.slot), lag: NE.lag, offline: isOffline() } });
     // the C++ synth is mono and writes both channels; one channel keeps the strip's mono pan law, as with the Web Audio Synth
     this.mono = ctx.createGain(); this.mono.channelCount = 1; this.mono.channelCountMode = 'explicit'; this.mono.channelInterpretation = 'discrete';
@@ -178,7 +182,7 @@ class NativeSynth extends NTDevHost {
     this.rate(); this.update();
   }
   // A Glue Comp always gives two channels in the browser, which changes the strip's pan law; the native output follows.
-  wireOut() { if (!this.node) return; try { this.node.disconnect(); } catch (e) { } this.node.connect(this.stereo ? this.out : this.mono); }
+  wireOut() { if (this.mixed) { const r = RT.get(this.t.id); if (r && r.nm && r.inst === this) r.nm.sendFlags(!!this.stereo); return; } if (!this.node) return; try { this.node.disconnect(); } catch (e) { } this.node.connect(this.stereo ? this.out : this.mono); }
   get native() { return true; }
   // The pipe hands audio back exactly lag blocks late (live and in exports), so scheduled notes go in that much early
   // and line up with every other track without delaying them. Notes played live can't go early: they sound lag blocks late.
@@ -214,17 +218,32 @@ class NativeSynth extends NTDevHost {
     send('wide', 1005, wide ? 1 : 0);
     if (wide !== !!this.wide) { this.wide = wide; const st = wide || this.devs.some(d => NT_WIDE.has(d.type)); if (st !== this.stereo) { this.stereo = st; this.wireOut(); } }
   }
-  noteOn(note, time, vel, dur, rv) {
+  noteOn(note, time, vel, dur, rv, mpe) {
     if (this.slot == null) return null; if (this.kit || this.poly || this.smp) this.update(); const f = this.fr(time);   // pads and settings are edited in place: send what changed
     // the sample instruments and kits hear the exact velocity; Cutline playing while held, the note's length too
     if ((this.kit || this.smp) && Math.abs(vel * 127 - Math.round(vel * 127)) > 1e-6) { const q = clamp(Math.round(vel * 65535), 0, 65535); neEvent(this.slot, f, 0xf6, q >> 8, q & 255); }
     if (this.smp === 'sampler' && this.t.inst.oneShot === 'gate' && dur != null) { const q = clamp(Math.round(dur * ctx.sampleRate * 16), 0, 0xffffffff); neEvent(this.slot, f, 0xf4, (q >>> 8) & 255, q & 255); neEvent(this.slot, f, 0xf5, (q >>> 24) & 255, (q >>> 16) & 255); }
+    if (this.kit || this.smp) { const ex = time * ctx.sampleRate - NE.lag * 128, d = ex - f; if (Math.abs(d) > 1e-6 && Math.abs(d) <= 0.5) { const q = clamp(Math.round((d + 0.5) * 65535), 0, 65535); neEvent(this.slot, f, 0xf7, q >> 8, q & 255); } }   // where between frames it falls: Chromium starts sample and noise playback there
     neEvent(this.slot, f, 0x90, note, clamp(Math.round(vel * 127), 1, 127));
+    if (!this.kit && mpe && mpe.pb && mpe.pb.length && dur) this.bendCurve(note, f, dur, mpe.pb);
     if (dur != null) neEvent(this.slot, f + Math.max(1, Math.round(dur * ctx.sampleRate)), 0x80, note, rv == null ? 64 : clamp(Math.round(rv * 127), 0, 127));
     else this.held.set(note, (this.held.get(note) || 0) + 1);
     if (!isOffline()) flashPadAt(this.t.id, this.kit ? note : -1, time);
     return { note };
   }
+  // MPE: one note's pitch bend. 0xf8 the semitones, 0xf9 the ramp's length in frames, 0xfa sends it (the note; bit 7 live)
+  bendEv(note, at, semis, len, live) {
+    const q = clamp(Math.round((semis + 64) * 512), 0, 65535); len = clamp(Math.round(len), 0, 0xffffff);
+    neEvent(this.slot, at, 0xf8, q >> 8, q & 255); if (len > 0) neEvent(this.slot, at, 0xf9, (len >> 8) & 255, len & 255); neEvent(this.slot, at, 0xfa, len >> 16, note | (live ? 128 : 0));
+  }
+  // a clip note's curve, as the browser instruments schedule it: the first point at the start, then a straight ramp to each next point.
+  // Points closer than a block to the last one sent are skipped (the ramp goes straight to the next), so a dense drawing fits the pipe.
+  bendCurve(note, f, dur, pb) {
+    const D = dur * ctx.sampleRate; this.bendEv(note, f, pb[0].v, 0, false); let s = Math.round(clamp(pb[0].t, 0, 1) * D);
+    for (let j = 1; j < pb.length; j++) { const e = Math.max(s, Math.round(clamp(pb[j].t, 0, 1) * D)); if (j < pb.length - 1 && e - s < 128) continue; this.bendEv(note, f + s, pb[j].v, e - s, false); s = e; }
+  }
+  // a live bend (a controller's pitch wheel): the note glides there
+  bend(v, semis) { if (this.slot == null || !v || this.kit) return; this.bendEv(v.note, this.fr(ctx.currentTime), semis, 0, true); }
   noteOff(v, time, rv) { if (this.slot == null || !v) return; neEvent(this.slot, this.fr(time), 0x80, v.note, rv == null ? 64 : clamp(Math.round(rv * 127), 0, 127)); const n = (this.held.get(v.note) || 1) - 1; if (n > 0) this.held.set(v.note, n); else this.held.delete(v.note); }
   modulate(k, val) { if (k === 'cutoff' && this.slot != null && !this.kit && !this.poly) { this._last.cutoff = undefined; NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: NT_SYNTH.indexOf('cutoff'), value: +val || 0 }); } }
   allOff(time) { if (this.slot == null) return; const f = this.fr(time); this.held.clear(); neEvent(this.slot, f, 0xb0, 123, 0); }

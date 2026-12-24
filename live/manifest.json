@@ -1,8 +1,8 @@
 {
- "version": "0.2.96",
+ "version": "0.2.97",
  "shell": 4,
- "date": "2026-12-23T15:01:51.298Z",
- "notes": "Native kits and samplers start notes between samples; exports tested at 44.1 and 96 kHz",
+ "date": "2026-12-24T02:51:53.797Z",
+ "notes": "Native instruments bend per note (MPE)",
  "files": [
   {
    "path": "css/base.css",
@@ -96,8 +96,8 @@
   },
   {
    "path": "js/engine.js",
-   "size": 64084,
-   "sha256": "ce13a511c259fadd187176d910a96f670ef5086f8e69cf5b5791aea7a7c7497a"
+   "size": 64236,
+   "sha256": "c589de092c73ff2e31493c1a4700e7e55ed03982b2e8b04fef8e9af0e6453e1e"
   },
   {
    "path": "js/features.js",
@@ -126,8 +126,8 @@
   },
   {
    "path": "js/instruments2.js",
-   "size": 23342,
-   "sha256": "05e241608685f6af5611936c7df6e0e236cebfe321515423ae6adedbacc3eb0e"
+   "size": 23385,
+   "sha256": "5589be55acde27f63eb0dfc970e73d3b316540b10303e7bcac6dbe26a96eaaef"
   },
   {
    "path": "js/instruments3.js",
@@ -181,8 +181,8 @@
   },
   {
    "path": "js/nativetrack.js",
-   "size": 30596,
-   "sha256": "b8b4469680e63893bf9b2296de6539eb4ebd1ddae4a6080012e8a52bf3856aaa"
+   "size": 32005,
+   "sha256": "37732aded9993f668ae8136fe6d7c57a293dee4e23848b1e03ed656483ddb80e"
   },
   {
    "path": "js/packs-data.js",
@@ -267,7 +267,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "1c17e2130450e5545c0a133c38d6091de2890e0ec112954d2e85a0b62cea3e66"
+   "sha256": "da325f54bec6a5d85f54da003392ac32d019a3d2c8d0cb817de642041ebec077"
   }
  ]
 }
