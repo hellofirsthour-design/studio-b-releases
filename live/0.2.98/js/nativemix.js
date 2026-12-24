@@ -51,7 +51,7 @@ class NMStrip {
       disconnect(d) { if (d instanceof NMSend) return; if (d == null || d === st.dest) { st.dest = null; nmDirty(); } } });
     this.preMute = node({ gain: new NMParam(this, 3, 1), connect(d) { if (d instanceof NMSend) d.pre = true; return d; } });
     // meters: the engine's peaks over the last 85 ms (summed, L, R), read where the page reads an analyser
-    this.an = { peak: () => NE.F[this.peakBase] || 0 }; this.anL = { peak: () => NE.F[this.peakBase + 1] || 0 }; this.anR = { peak: () => NE.F[this.peakBase + 2] || 0 };
+    this.an = new NMMeter(this.peakBase); this.anL = new NMMeter(this.peakBase + 1); this.anR = new NMMeter(this.peakBase + 2);
     this.split = node({});
   }
   P(i, v) { if (NE.worker) NE.worker.postMessage({ type: 'par', slot: this.slot, frame: 0, index: i, value: v }); }
@@ -66,6 +66,17 @@ class NMStrip {
     if (stereo !== this.stereo) { this.stereo = stereo; this.P(6984, stereo ? 1 : 0); }
     (this.sends || []).forEach((g, i) => { if (g.pre !== g.sentPre) { g.sentPre = g.pre; this.P(6985 + i, g.pre ? 1 : 0); } });
   }
+}
+// A meter reading the engine's peak, shaped like the AnalyserNode it stands in for (a time-domain read gives the peak
+// as a flat line; there's no spectrum).
+class NMMeter {
+  constructor(w) { this.w = w; this.fftSize = 4096; this.frequencyBinCount = 2048; this.smoothingTimeConstant = 0.8; }
+  peak() { return NE.F[this.w] || 0; }
+  getFloatTimeDomainData(b) { b.fill(this.peak()); }
+  getFloatFrequencyData(b) { b.fill(-Infinity); }
+  getByteTimeDomainData(b) { b.fill(Math.min(255, Math.round(128 + 127 * this.peak()))); }
+  getByteFrequencyData(b) { b.fill(0); }
+  connect() { } disconnect() { }
 }
 class NMSend {
   constructor(st, i) { this.gain = new NMParam(st, 5 + i, 0); this.pre = false; this.dest = null; }

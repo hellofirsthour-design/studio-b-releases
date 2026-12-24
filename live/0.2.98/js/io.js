@@ -85,7 +85,8 @@ async function renderRangeOnce(from, to, { sr = 48000, tail = 2, onProgress, onl
   S.tracks.forEach(t => [...t.clips, ...(t.takes || []).flatMap(l => l.clips)].forEach(c => { if (c.type === 'audio' && c.warp && !c.timebase && SAMPLES.get(c.sampleId)) tempos.forEach(bpm => { const r = (c.srcBpm / bpm) * clipPitch(c); if (Math.abs(r - 1) > 0.002) jobs.push(requestWarp(c.sampleId, r)); }); }));
   await Promise.all(jobs);
   const fr = renderFrame(), off = new fr.contentWindow.OfflineAudioContext(2, Math.max(1, Math.ceil(secs * sr)), sr);
-  if (NE.on) { await neRenderBegin(); NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 1)); }   // live plug-in nodes pause; the render's nodes use the slots
+  // live plug-in nodes pause first (the mixer's live worklet would otherwise keep feeding tracks the export just reset), then the slots reset for the render's nodes
+  if (NE.on) { NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 1)); await neRenderBegin(); await neRenderRate(sr, true); }
   T.renderGaps = null; const g0 = NE.on ? ntRenderGaps() : 0;
   const live = ctx; setCtx(off); await loadWorklets(off);
   const saved = { anchorTime: T.anchorTime, anchorPos: T.anchorPos }, loopWas = S.loop.on;
@@ -106,7 +107,7 @@ async function renderRangeOnce(from, to, { sr = 48000, tail = 2, onProgress, onl
     return mainBuffer(await off.startRendering());
   } finally {
     NE.lag = lagWas; S.loop.on = loopWas; T.render = null; T.playing = false; T.srcs = []; setCtx(live); Object.assign(T, saved);
-    if (NE.on) { T.renderGaps = { n: ntRenderSlots().length, gaps: ntRenderGaps() - g0 }; NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 0)); await neRenderEnd(); }
+    if (NE.on) { T.renderGaps = { n: ntRenderSlots().length, gaps: ntRenderGaps() - g0 }; NE.slots.forEach(s => Atomics.store(NE.I, neSlotBase(s.slot) + 5, 0)); await neRenderRate(LIVE_CTX.sampleRate, false); await neRenderEnd(); }
     buildMaster(); rebuildAll(); applyAllMix(); releaseOffline(off); fr.remove(); T.busy = false; document.body.classList.remove('busy');
   }
 }

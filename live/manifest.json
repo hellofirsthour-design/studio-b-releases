@@ -1,8 +1,8 @@
 {
- "version": "0.2.97",
+ "version": "0.2.98",
  "shell": 4,
- "date": "2026-12-24T02:51:53.797Z",
- "notes": "Native instruments bend per note (MPE)",
+ "date": "2026-12-24T02:55:13.064Z",
+ "notes": "Notes: one more sighting of the export flake",
  "files": [
   {
    "path": "css/base.css",
@@ -267,7 +267,7 @@
   {
    "path": "version.json",
    "size": 38,
-   "sha256": "da325f54bec6a5d85f54da003392ac32d019a3d2c8d0cb817de642041ebec077"
+   "sha256": "f1caf727dbd32e5fbab8d8e1f48a5fb9c5e3dd5af4844bfb7b2e957a9e93c660"
   }
  ]
 }

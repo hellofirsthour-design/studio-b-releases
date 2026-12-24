@@ -644,6 +644,7 @@ function liveNoteOff(key, rv) {
 function liveBend(ch, x) {
   const semis = x * (ch === 0 ? (GP.pbRange || 2) : (GP.mpeRange || 48));
   held.forEach(h => { if (ch !== 0 && h.ch !== ch) return; h.pb = h.pb || []; if (!h.pb.length) h.pb0 = 0; h.pb.push({ at: ctx.currentTime, v: semis });
+    const rt = RT.get(h.t.id); if (rt && rt.inst.bend) (h.vs || [h.v]).forEach(v => rt.inst.bend(v, semis));   // native instruments bend in the engine
     const nodes = (h.v && (h.v.oscs || h.v.srcs)) || []; nodes.forEach(o => { if (!o.detune) return; if (o._b0 == null) o._b0 = o.detune.value; o.detune.setTargetAtTime(o._b0 + semis * 100, ctx.currentTime, 0.005); }); });
 }
 /* Capture MIDI: everything you play while not recording is remembered, so you can turn it into a clip afterwards. */

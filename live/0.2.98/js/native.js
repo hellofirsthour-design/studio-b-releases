@@ -123,7 +123,7 @@ function neAlloc(id) { let s = NE.slots.get(id); if (!s) { const slot = NE.free.
 function neLoad(id, ref, state, onReady) {
   const s = neAlloc(id); if (!s) { toast(`Studio B can run up to ${NE.L.slots || 64} plug-ins and native tracks at once`); return null; }
   if (s.loading && s.refKey === ref.format + ref.uid) return s;
-  s.refKey = ref.format + ref.uid; s.ready = false; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0);
+  s.refKey = ref.format + ref.uid; s.ready = false; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0); Atomics.store(NE.I, neSlotBase(s.slot) + 19, 0);
   s.loading = NATIVE.engine.load(s.slot, ref, state || null, LIVE_CTX.sampleRate).then(r => {
     s.info = r; if (!r.ok) { toast(`${ref.name || 'Plug-in'}: ${r.error}`, 6000); return; }
     NE.worker.postMessage({ type: 'reset', slot: s.slot }); Atomics.store(NE.I, neSlotBase(s.slot) + 4, 1); s.ready = true;
@@ -131,7 +131,7 @@ function neLoad(id, ref, state, onReady) {
   });
   return s;
 }
-function neFree(id) { const s = NE.slots.get(id); if (!s) return; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0); NATIVE.engine.unload(s.slot); NE.slots.delete(id); NE.free.push(s.slot); }
+function neFree(id) { const s = NE.slots.get(id); if (!s) return; Atomics.store(NE.I, neSlotBase(s.slot) + 4, 0); Atomics.store(NE.I, neSlotBase(s.slot) + 19, 0); NATIVE.engine.unload(s.slot); NE.slots.delete(id); NE.free.push(s.slot); }
 function neEvent(slot, frame, st, d1, d2) { // into the slot's event ring; its worklet places it in the right block
   const b = neSlotBase(slot), I = NE.I, cap = NE.L.evCap, w = Atomics.load(I, b + 8) >>> 0, r = Atomics.load(I, b + 9) >>> 0; if (((w - r) >>> 0) >= cap) return;
   const e = b + NE.L.slotHeader + (w & (cap - 1)) * 4; frame = Math.max(0, Math.round(frame)); I[e] = frame % 4294967296 | 0; I[e + 1] = Math.floor(frame / 4294967296); I[e + 2] = (st & 255) | ((d1 & 255) << 8) | ((d2 & 255) << 16);
@@ -150,6 +150,12 @@ function neProjectPlugins() {
 }
 function neSyncProject() { if (!NE.on) return; const want = neProjectPlugins(), ids = new Set(want.map(x => x.id)); [...NE.slots.keys()].forEach(id => { if (!ids.has(id) && !id.startsWith('nt:') && !id.startsWith('nx:') && !id.startsWith('nm:')) neFree(id); }); ntSyncSlots(); want.forEach(x => { const s = NE.slots.get(x.id); if (!s) neLoad(x.id, x.ref, x.holder.state, () => { rebuildAll(); ui.detail(); }); }); }
 async function neRenderBegin() { if (!NE.on) return; for (const s of NE.slots.values()) { const b = neSlotBase(s.slot); Atomics.store(NE.I, b + 9, Atomics.load(NE.I, b + 8)); NE.worker.postMessage({ type: 'reset', slot: s.slot }); await NATIVE.engine.reset(s.slot); } }
+// VST3 / AU plug-ins run at the export's rate for the render (offline quality where they have one) and go back after.
+// Native tracks switch on their own (rate()). An engine older than setRate leaves them at the live rate, as before.
+async function neRenderRate(sr, offline) {
+  if (!NE.on || !NATIVE.engine.setRate) return;
+  for (const [id, s] of NE.slots) { if (id.startsWith('nt:') || id.startsWith('nx:') || id.startsWith('nm:') || !s.ready) continue; if (s.rate === sr && !offline === !s.offline) continue; s.rate = sr; s.offline = offline; try { if (!(await NATIVE.engine.setRate(s.slot, sr, offline))) toast((s.info && s.info.name || 'A plug-in') + " didn't accept " + sr + ' Hz; it plays at its normal rate in this export', 6000); } catch (e) { } }
+}
 async function neRenderEnd() { await neRenderBegin(); RT.forEach(r => { if (r.inst && r.inst.native) r.inst.rate(); if (r.nx) r.nx.rate(); }); if (typeof nmResend === 'function') nmResend(); }   // native tracks go back to the live rate
 
 /* ---------- the catalog of scanned plug-ins ---------- */
